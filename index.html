@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Remork</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23c2402f' d='M1 5h14l-2-3H3zM2 9h12v3H2z'/%3E%3Ccircle cx='4' cy='13' r='2'/%3E%3Ccircle cx='12' cy='13' r='2'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="view" aria-label="Remork driving game"></canvas>
+    <div id="hud">
+      <header>
+        <h1 id="rank">Remork</h1>
+        <p id="place">East approach</p>
+        <ol id="board" aria-label="Positions"></ol>
+      </header>
+      <section id="laps" aria-label="Lap times">
+        <p class="time" id="time">0:00.00</p>
+        <p class="delta" id="delta"></p>
+        <dl>
+          <dt>Lap</dt><dd id="lap">–</dd>
+          <dt>Last</dt><dd id="last">–</dd>
+          <dt>Best</dt><dd id="best">–</dd>
+        </dl>
+      </section>
+      <canvas id="map" width="300" height="250" aria-hidden="true"></canvas>
+      <div id="basket"><p id="fruit" aria-label="Fruit to throw"></p><small id="fruit-label">Fruit</small></div>
+      <div id="juice" aria-hidden="true"></div>
+      <section id="dash">
+        <p><b id="speed">0</b> km/h</p>
+        <div id="meter"><i></i></div>
+        <small id="meter-label">Tips · Shift to boost</small>
+      </section>
+      <p id="notice" role="status"></p>
+      <div id="tags" aria-hidden="true"></div>
+    </div>
+    <div id="menu" hidden>
+      <section data-screen="start" aria-label="Start">
+        <h2 class="title">Remork</h2>
+        <p id="blurb">Race a Cambodian tuk-tuk through the temples of Angkor.</p>
+        <button type="button" data-do="race">Race<small id="race-note">3 laps against 5 rivals</small></button>
+        <button type="button" data-do="track:next" data-turn="track">Track<small id="track-note">Bayon Ring</small></button>
+        <button type="button" data-do="level:next" data-turn="level">Rivals<small id="level-note">Fair</small></button>
+        <button type="button" data-do="trial">Time trial<small id="trial-note">Alone against your best lap</small></button>
+        <button type="button" data-do="help">How to drive</button>
+        <button type="button" data-do="credits">Credits</button>
+      </section>
+      <section data-screen="pause" aria-label="Paused" hidden>
+        <h2>Paused</h2>
+        <button type="button" data-do="resume">Continue</button>
+        <button type="button" data-do="again">Restart</button>
+        <button type="button" data-do="help">How to drive</button>
+        <button type="button" data-do="mute">Sound<small id="mute-note">On</small></button>
+        <button type="button" data-do="music">Music<small id="music-note">On</small></button>
+        <button type="button" data-do="quit">Leave</button>
+      </section>
+      <section data-screen="results" aria-label="Results" hidden>
+        <h2 id="verdict">1st place</h2>
+        <p id="tips"></p>
+        <table><thead><tr><th></th><th>Driver</th><th>Time</th><th>Best lap</th></tr></thead><tbody id="table"></tbody></table>
+        <button type="button" data-do="again">Race again</button>
+        <button type="button" data-do="quit">Back to start</button>
+      </section>
+      <section data-screen="help" aria-label="How to drive" hidden>
+        <h2>How to drive</h2>
+        <table id="keys">
+          <thead><tr><th></th><th>Keyboard</th><th>Gamepad</th></tr></thead>
+          <tbody>
+            <tr><th>Steer</th><td>← → or A D</td><td>Left stick</td></tr>
+            <tr><th>Accelerate</th><td>↑ or W</td><td>Right trigger</td></tr>
+            <tr><th>Brake, reverse</th><td>↓ or S</td><td>Left trigger</td></tr>
+            <tr><th>Drift, held in a corner</th><td>Space</td><td>A or right bumper</td></tr>
+            <tr><th>Boost</th><td>Shift</td><td>X or B</td></tr>
+            <tr><th>Throw fruit</th><td>F</td><td>Left bumper</td></tr>
+            <tr><th>Passenger view</th><td>C</td><td>Y</td></tr>
+            <tr><th>Back on the road</th><td>R</td><td>View</td></tr>
+            <tr><th>Pause</th><td>Esc or P</td><td>Menu</td></tr>
+            <tr><th>Sound, music</th><td>M, N</td><td></td></tr>
+            <tr><th>Ghost, in time trial</th><td>G</td><td></td></tr>
+          </tbody>
+        </table>
+        <p>Drifting and clean driving earn tips. Tips are also your boost, and knocks lose them.</p>
+        <p>Your passengers throw fruit at the nearest rival ahead, or behind if nobody is ahead. The one they will aim at has a gold name tag. A hit sends a rival off the road and earns a tip. Stallholders refill your basket as you pass, and the rivals throw too.</p>
+        <button type="button" data-do="back">Back</button>
+      </section>
+    </div>
+    <aside id="credits" hidden>
+      <h2>Credits</h2>
+      <p>The race music is <a href="https://commons.wikimedia.org/wiki/File:Kun_Khmer_fight_music.wav" target="_blank" rel="noreferrer">Kun Khmer fight music</a>, shared by Kke802. The roadside band is <a href="https://freesound.org/people/rucisko/sounds/469546/" target="_blank" rel="noreferrer">a group playing near Neak Pean temple</a>, recorded by rucisko. Both are dedicated to the public domain (<a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noreferrer">CC0</a>). The musicians are not named.</p>
+      <p>The temple, the city gates and the carvings come from the Bayon 3D model. Their textures adapt the photographs below, and the adapted textures are shared under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>. The photographers have no connection with this game.</p>
+      <div></div>
+      <div class="actions"><button id="credits-close" type="button">Close</button></div>
+    </aside>
+    <div id="loading" role="status"><p>Remork</p><small id="loading-text">Waking the temple…</small></div>
+    <aside id="tune" hidden>
+      <h2>Handling</h2>
+      <div class="rows"></div>
+      <div class="actions">
+        <button id="tune-copy" type="button">Copy values</button>
+        <button id="tune-reset" type="button">Reset</button>
+      </div>
+    </aside>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

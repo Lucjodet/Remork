@@ -1,0 +1,111 @@
+# Remork
+
+A tuk-tuk racing game in the temples of Angkor, built up to the second track of phase 4 in the [game plan](TukTuk-racing-plan.md): three-lap races against five rivals at three levels, and a time trial against the ghost of your best lap, on three tracks. In a race, your passengers throw fruit at the rivals, and theirs throw back.
+
+| Track | Length | Character |
+| --- | --- | --- |
+| Bayon Ring | 747 m | Around the face towers and through the jungle behind them |
+| Angkor Thom | 1,046 m | Up the causeway of gods and demons, through the South Gate, out by the East Gate and back along the moat |
+| Ta Prohm | 730 m | Mud, blind corners and giant roots: through a face-tower gate, between the legs of a fig, round the ruined galleries and out over a broken wall |
+
+```bash
+npm install
+npm run dev
+```
+
+`npm run build` writes `dist/index.html`, a single file that opens from disk. `npm test` checks the track, the physics, the ghost, ten autopilot laps and whole races at every level, fruit included. Add `?auto` to the address to watch the autopilot in a time trial, or `?auto=race` to watch a race. `?track=bayon`, `?track=angkor` or `?track=taprohm` opens a track directly.
+
+## Controls
+
+| Action | Keyboard | Gamepad |
+| --- | --- | --- |
+| Steer, accelerate, brake or reverse | Arrows or WASD | Left stick, RT, LT |
+| Drift (hold while steering) | Space | A or RB |
+| Boost | Shift | X or B |
+| Throw fruit (in a race) | F | LB |
+| Passenger view | C | Y |
+| Back on the road | R | View |
+| Pause | Esc or P | Menu |
+| Restart | Backspace | from the pause screen |
+| Ghost on or off (time trial) | G | |
+| Sound on or off | M | |
+| Music on or off | N | |
+| Handling sliders | T | |
+
+Drifting fills the tip meter quickly and clean driving fills it slowly. Hitting things, other remorks included, and jackknifing drain it. Menus work with the arrows and Enter, a gamepad or a mouse. The best lap and its ghost are saved in the browser, only on the default handling and never from the autopilot. The same goes for your best finish at each level. Each track keeps its own records. Choosing another track reloads the page, because only one track's scenery is loaded at a time.
+
+## Fruit
+
+Press F and a passenger throws a mango, a dragon fruit or a coconut at the nearest rival up to 30 m ahead, or up to 15 m behind if nobody is ahead. The rival with the gold name tag is the next target. Throws lead the target but do not follow it, so a change of line dodges them. A hit pulls the bars towards the nearer edge of the road until the rival is on the grass, and earns you $0.50 and some boost. You start with three and carry up to five; every stall you pass hands up one more. Nobody throws in the first three seconds or at anyone who was just hit, and spectators and monks are never targets.
+
+The rules are in `src/fruit.ts` and `src/race.ts`; how often rivals throw (`throws`) and how far they miss by (`wild`) are set per level in `src/rivals.ts`. `npx vitest run --dir tools balance --silent=false` prints how much throwing is worth.
+
+## Rivals
+
+The five rivals drive the same physics as you, through the same controls. `src/rivals.ts` holds their habits and the three levels: `pace` sets the speed of everyone at a level and `chase` how much they ease off in front of you or push from behind. As a guide from six to ten simulated races per level and track, a tidy driver who never drifts, boosts or throws wins Gentle on every track. On Fair they usually win on Angkor Thom, come between first and third on Ta Prohm and between first and fifth on Bayon Ring; throwing fruit wins most of those races. On Fierce they come fifth or sixth on Ta Prohm, or about fourth with fruit. On Fierce they also come fifth or sixth on Bayon Ring and third to sixth on Angkor Thom. `npx vitest run --dir tools race --silent=false` prints a race at each level after a change.
+
+## Assets
+
+`npm run bake` rebuilds `src/assets/` from the Bayon project (about three minutes; needs Chrome). Add `temple`, `gates`, `giants`, `taprohm`, `roots`, `vista`, `crowd`, `riders` or `trees` to rebuild only that. It only reads Bayon, from `~/Code/Bayon/outputs/Bayon` or the folder in `BAYON`. `npm run compare -- <folder>` writes side-by-side sheets of the trees.
+
+| File | Contents | Triangles | Size |
+| --- | --- | --- | --- |
+| `temple.glb` | The whole temple as seen from the road | 17.1 million → 294,000 | 7.0 MB |
+| `gates.glb` | Angkor Thom's South and East Gates | 1.8 million → 92,000 | 2.7 MB |
+| `giants.glb` | A squatting body and four heads for the causeway, at two distances | 1,700 and 420 a body, 1,300 and 260 a head | 0.1 MB |
+| `taprohm.glb` | Ta Prohm's gate, galleries, towers, Hall of Dancers and shrine | 3.0 million → 203,000 | 6.0 MB |
+| `roots.glb` | Four great trees with their roots, at two distances | 3,600 to 19,000, and 800 to 4,000 | 0.4 MB |
+| `vista.webp` | Bayon from afar, for the end of the avenue | | 0.03 MB |
+| `trees.glb` | Five trees at three distances | about 26,000 → 7,000, 800 and 2 each | 1.6 MB |
+| `riders.glb` | A driver and two passengers with bending arms, at two distances and a shadow shape, and seven faces | about 17,000, 5,000 and 800 each | 1.0 MB |
+| `crowd.glb` | Three stalls with sellers, six spectators, the band's players | see the bake log | 1.4 MB |
+| `sky.jpg`, `leaves.webp` | Bayon's sky and undergrowth | | 0.5 MB |
+| `boxing.m4a`, `band.m4a` | Race music and the roadside band | | 1.2 MB |
+
+**Temple.** The sun never moves and the player never leaves the road, so the bake keeps only what the road can see, sharpest where the road is closest, and stores Bayon's sunlight and shadows in the colours. Each track has its own sun direction in `src/courses.ts`, shared with the game's live lights: change it and that track's buildings need a new bake.
+
+**Angkor Thom.** The gates use Bayon's stone blocks, carvings and face portraits, arranged after photographs of the real ones. The giants are new sculptures (`tools/bake/sculpt.ts`, `giants.ts`): gods on the left as you arrive, demons on the right, 54 a side, some without heads and some with paler replacements. The corner of the city is compressed, and the gateways are 5.4 m wide instead of 3.5 m so that two remorks can pass.
+
+**Ta Prohm.** The ruins are built from Bayon's blocks and carvings (`tools/bake/taprohm.ts`), with walls that have come down where trees grew. The plan is a compressed version of the temple's south-west quarter, and which stones have fallen is invented. The roots are sculpted (`tools/bake/roots.ts`): each strand follows the vault, wall and ground it grows over. The fig that arches over the road is invented too, after the real ones that hold doorways in their roots. The trees shade the stones while those are photographed, so moving a tree in `src/courses.ts` needs a new `taprohm` bake.
+
+**Remorks.** They are modelled in code after photographs of real ones, and use no image files. `src/surface.ts` gives each material its wear and lays red dust where it would settle; at load it also works out how much light reaches each corner. The number plate is invented.
+
+**Music.** Races play Khmer boxing music, whose drums come in on "Go!" and which runs a little faster on the last lap. A band plays beside the north gallery, and the race music gives way to it as you pass. `npm run bake:music` cuts and loops both from the originals in `tools/bake/music/` (needs a Mac) and writes the loop points to `src/music.json`.
+
+Everything else is made in code: road, water, moat, laterite walls, rails, grass, start gate, remork, the band and its instruments, and all other sound.
+
+## Licences
+
+The temple's textures adapt 181 Creative Commons photographs by 23 people, listed in the game under **Credits** and in `src/credits.json`. Keep that list with any copy you share. The adapted textures carry CC BY-SA 4.0.
+
+Both recordings were uploaded as CC0 (public domain): [Kun Khmer fight music](https://commons.wikimedia.org/wiki/File:Kun_Khmer_fight_music.wav) by Kke802 on Wikimedia Commons, and [musicians near Neak Pean temple](https://freesound.org/people/rucisko/sounds/469546/) by rucisko on Freesound. The musicians are not named. The boxing track's page says little about its origin, so confirm it with the uploader before publishing the game.
+
+## Source
+
+| File | Responsibility |
+| --- | --- |
+| `src/courses.ts` | The tracks as data: control points, surfaces, sun, obstacles, rival pace |
+| `src/track.ts` | The chosen track's centre line, walls and obstacles. Everything else derives from this |
+| `src/remork.ts` | Bike, carriage and collisions, stepped at 120 Hz with no rendering code |
+| `src/tuning.ts` | Every handling number, its default and slider range |
+| `src/race.ts`, `src/rivals.ts`, `src/line.ts` | Start, positions, finish and tips; how rivals drive; the racing line |
+| `src/laps.ts`, `src/ghost.ts`, `src/autopilot.ts` | Timing and splits; recording and replaying the best lap; a simple driver |
+| `src/fruit.ts`, `src/orchard.ts` | Who gets fruit thrown at them, how it flies and what it does; how it looks |
+| `src/people.ts` | The riders: skin, cloth and straw, bending arms, throwing |
+| `src/vehicle.ts`, `src/workshop.ts` | The remork; the kit that builds its parts |
+| `src/surface.ts` | What the remorks are made of: enamel, canvas, vinyl, steel, wood and rubber, with wear, dust and shade |
+| `src/fleet.ts` | All five rivals in about a dozen draw calls |
+| `src/sound.ts` | Engine, tyres, forest, bell and xylophone, all synthesised; plays the two recordings |
+| `src/band.ts` | The roadside band and its shelter |
+| `src/effects.ts` | Dust and tyre marks |
+| `src/scenery.ts` | Where trees, stalls and spectators stand |
+| `src/ground.ts`, `src/rails.ts`, `src/gate.ts`, `src/water.ts`, `src/undergrowth.ts` | Road and grass; balustrades; start gate; basins; plants |
+| `src/causeway.ts`, `src/moat.ts` | Angkor Thom's giants, serpents and city wall; its moat, banks and causeways |
+| `src/ruins.ts` | Ta Prohm's laterite walls, fallen blocks and giant trees |
+| `src/look.ts`, `src/library.ts`, `src/sun.ts` | Light, sky and fog; asset loading; sun direction |
+| `src/jungle.ts`, `src/roadside.ts` | Trees, stalls and people, with detail by distance |
+| `src/main.ts`, `src/controls.ts`, `src/menu.ts`, `src/panel.ts`, `src/credits.ts` | Loop, camera, HUD, input, screens, sliders, credits |
+| `tools/bake/` | Asset step |
+| `tools/telemetry.test.ts` | Prints handling traces and compares driving styles |
+
+To see the telemetry: `npx vitest run --dir tools --silent=false --reporter=verbose`
