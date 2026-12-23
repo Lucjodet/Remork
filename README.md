@@ -1,5 +1,7 @@
 # Remork
 
+**[Play it in the browser](https://lucjodet.github.io/Remork/)** (a computer with a keyboard or gamepad; about 30 MB to load)
+
 A tuk-tuk racing game in the temples of Angkor, built up to the second track of phase 4 in the [game plan](TukTuk-racing-plan.md): three-lap races against five rivals at three levels, and a time trial against the ghost of your best lap, on three tracks. In a race, your passengers throw fruit at the rivals, and theirs throw back.
 
 | Track | Length | Character |
@@ -13,7 +15,7 @@ npm install
 npm run dev
 ```
 
-`npm run build` writes `dist/index.html`, a single file that opens from disk. `npm test` checks the track, the physics, the ghost, ten autopilot laps and whole races at every level, fruit included. Add `?auto` to the address to watch the autopilot in a time trial, or `?auto=race` to watch a race. `?track=bayon`, `?track=angkor` or `?track=taprohm` opens a track directly.
+`npm run build` writes `dist/index.html`, a single file that opens from disk. Every push to `main` tests, builds and publishes it (`.github/workflows/pages.yml`). `npm test` checks the track, the physics, the ghost, ten autopilot laps and whole races at every level, fruit included. Add `?auto` to the address to watch the autopilot in a time trial, or `?auto=race` to watch a race. `?track=bayon`, `?track=angkor` or `?track=taprohm` opens a track directly.
 
 ## Controls
 
@@ -78,7 +80,7 @@ Everything else is made in code: road, water, moat, laterite walls, rails, grass
 
 The temple's textures adapt 181 Creative Commons photographs by 23 people, listed in the game under **Credits** and in `src/credits.json`. Keep that list with any copy you share. The adapted textures carry CC BY-SA 4.0.
 
-Both recordings were uploaded as CC0 (public domain): [Kun Khmer fight music](https://commons.wikimedia.org/wiki/File:Kun_Khmer_fight_music.wav) by Kke802 on Wikimedia Commons, and [musicians near Neak Pean temple](https://freesound.org/people/rucisko/sounds/469546/) by rucisko on Freesound. The musicians are not named. The boxing track's page says little about its origin, so confirm it with the uploader before publishing the game.
+Both recordings were uploaded as CC0 (public domain): [Kun Khmer fight music](https://commons.wikimedia.org/wiki/File:Kun_Khmer_fight_music.wav) by Kke802 on Wikimedia Commons, and [musicians near Neak Pean temple](https://freesound.org/people/rucisko/sounds/469546/) by rucisko on Freesound. The musicians are not named. The boxing track's page says little about its origin, and it has not been confirmed with the uploader.
 
 ## Source
 
