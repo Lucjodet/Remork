@@ -1,6 +1,7 @@
 // Loads the baked Bayon assets. Everything is imported as a URL so the
 // single-file build can carry it inline.
 import * as T from 'three'
+import { detail } from './device'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
@@ -33,7 +34,24 @@ function geometry(mesh: T.Mesh) {
   if (!g.attributes.normal) g.computeVertexNormals()
   return g
 }
-const map = (m: T.Object3D) => ((m as T.Mesh).material as T.MeshStandardMaterial).map!
+const small = new WeakSet<T.Texture>()
+/** A mesh's picture, scaled down where the device cannot hold it whole. */
+function map(m: T.Object3D) {
+  const t = ((m as T.Mesh).material as T.MeshStandardMaterial).map!, from = t.image as { width: number; height: number; close?(): void }
+  const by = detail.texture / Math.max(from.width, from.height)
+  if (by >= 1 || small.has(t) || (t as T.CompressedTexture).isCompressedTexture) return t
+  const c = document.createElement('canvas')
+  c.width = Math.round(from.width * by)
+  c.height = Math.round(from.height * by)
+  const pen = c.getContext('2d', { alpha: false })!
+  pen.imageSmoothingQuality = 'high'
+  pen.drawImage(from as unknown as CanvasImageSource, 0, 0, c.width, c.height)
+  from.close?.()
+  small.add(t)
+  t.image = c
+  t.needsUpdate = true
+  return t
+}
 
 /** The temple, the city gates or the ruins, with the sunlight already in their colours. */
 export async function loadStone(renderer: T.WebGLRenderer, name: 'temple' | 'gates' | 'taprohm') {

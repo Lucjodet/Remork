@@ -2,6 +2,7 @@
 import * as T from 'three'
 import { band } from './band'
 import { causeway, vista, wall } from './causeway'
+import { detail } from './device'
 import { grain } from './ground'
 import { jungle } from './jungle'
 import { file, loadCrowd, loadRiders, loadShapes, loadStone, loadTrees } from './library'
@@ -55,9 +56,10 @@ export function daylight(scene: T.Scene) {
   const sun = new T.DirectionalLight(0xffe7c9, 4.87), ambient = new T.HemisphereLight(0xc9e1ff, 0xffdbb1, 1.44), bounce = new T.DirectionalLight(0xffeed8, 0.46)
   bounce.position.set(-sunlight[0], 10, -sunlight[2])
   sun.castShadow = true
-  sun.shadow.mapSize.set(2048, 2048)
+  const { size, reach } = detail.shadow
+  sun.shadow.mapSize.set(size, size)
   sun.shadow.normalBias = 0.05
-  Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 190 })
+  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 190 })
   scene.add(sun, sun.target, ambient, bounce)
   scene.fog = new T.FogExp2(0xd8e0df, 0.0052)
   return { sun, toSun: new T.Vector3(...sunlight).normalize() }

@@ -1,5 +1,6 @@
 // Market stalls and spectators, drawn in two levels of detail.
 import * as T from 'three'
+import { detail } from './device'
 import type { loadCrowd } from './library'
 import type { Place } from './scenery'
 
@@ -20,7 +21,7 @@ export function roadside(crowd: Crowd, site: { stalls: Place[]; people: Place[] 
         group.add(m)
         return m
       })
-      return { here, matrices, levels, swap, big: name === 'stall' ? 3 : 1.6 }
+      return { here, matrices, levels, swap: swap * detail.closer, big: name === 'stall' ? 3 : 1.6 }
     }),
   )
   return {

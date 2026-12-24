@@ -106,3 +106,69 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 @media (max-height: 560px) {
   #map { display: none; }
 }
+
+/* Thumbs. The body carries data-touch while they are in use. */
+#touch, #turn, .thumbs, #menu button.thumbs { display: none; }
+[data-touch] { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+[data-touch][data-screen=''] #touch { --l: max(18px, env(safe-area-inset-left)); --r: max(18px, env(safe-area-inset-right)); --b: max(16px, env(safe-area-inset-bottom)); position: fixed; inset: 0; display: block; touch-action: none; }
+#stick { position: absolute; left: calc(var(--l) + 14px); bottom: calc(var(--b) + 12px); width: 124px; height: 124px; border-radius: 50%; border: 2px solid rgb(255 246 226 / 0.4); background: rgb(32 26 20 / 0.26); display: grid; place-content: center; pointer-events: none; }
+#stick i { width: 56px; height: 56px; border-radius: 50%; background: rgb(255 246 226 / 0.55); }
+#stick.on i { background: var(--gold); }
+#pads { position: absolute; right: var(--r); bottom: var(--b); display: grid; grid-template-columns: 78px 78px; gap: 10px; }
+#touch button { position: relative; overflow: hidden; padding: 0; border: 2px solid rgb(255 246 226 / 0.42); background: rgb(32 26 20 / 0.42); font-size: 16px; font-weight: 700; text-shadow: 0 1px 4px rgb(30 20 10 / 0.8); touch-action: none; }
+#touch svg, #turn svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+#pads button { width: 78px; height: 78px; border-radius: 50%; }
+#touch button.on { border-color: var(--gold); background: rgb(239 207 143 / 0.42); }
+#pad-boost { isolation: isolate; }
+#pad-boost::before { content: ''; position: absolute; z-index: -1; inset: 0; background: rgb(222 160 62 / 0.75); transform: translateY(calc(100% - var(--fill, 0) * 100%)); }
+#pad-fruit::after { content: attr(data-left); display: block; margin-top: -3px; font-size: 15px; color: var(--gold); }
+#touch #pad-fruit.aim { background: var(--gold); border-color: #fff6e2; color: #2a1d10; text-shadow: none; }
+#pad-fruit.aim::after { color: #5a3b14; }
+body:not([data-mode='race']) #pad-fruit { visibility: hidden; }
+#corner { position: absolute; top: 12px; right: var(--r); display: flex; gap: 10px; }
+#corner button { width: 46px; height: 46px; border-radius: 12px; }
+#corner svg { width: 24px; height: 24px; display: block; margin: auto; }
+
+[data-touch] #hud { padding: 12px max(18px, env(safe-area-inset-left)); }
+[data-touch] :is(#board, #place, #basket, #meter, #meter-label, #laps dt:nth-of-type(n + 2), #laps dd:nth-of-type(n + 2)) { display: none; }
+[data-touch] #rank { font-size: 26px; }
+[data-touch][data-mode='race'] #rank { font-size: 44px; }
+[data-touch] #map { display: block; left: max(12px, env(safe-area-inset-left)); top: 60px; bottom: auto; width: 120px; height: 100px; }
+[data-touch] #laps { top: 13px; right: calc(max(18px, env(safe-area-inset-right)) + 116px); }
+[data-touch] .time { font-size: 26px; }
+[data-touch] #laps dd { min-width: 0; }
+[data-touch] #laps :is(dl, .delta) { display: inline-block; height: auto; margin: 2px 0 0 10px; font-size: 14px; }
+[data-touch] #laps :is(dt, dd) { display: inline; margin-left: 5px; }
+[data-touch] #dash { right: max(18px, env(safe-area-inset-right)); top: 64px; bottom: auto; width: auto; }
+[data-touch] #dash p { font-size: 14px; }
+[data-touch] #speed { font-size: 30px; }
+[data-touch] #notice { top: 17%; font-size: 28px; }
+[data-touch] #tags span { font-size: 12px; padding: 0 7px 1px; }
+[data-touch] .thumbs { display: table; }
+[data-touch] #menu button.thumbs { display: flex; }
+[data-touch] #keys { display: none; }
+[data-touch] #menu { padding-left: max(24px, env(safe-area-inset-left)); padding-right: max(24px, env(safe-area-inset-right)); }
+
+/* A phone on its side: two columns of buttons. */
+@media (max-height: 480px) {
+  #menu { padding-block: 12px; }
+  #menu section, #menu section:is([data-screen='help'], [data-screen='results']) { width: 520px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; align-content: center; }
+  #menu section > :not(button) { grid-column: 1 / -1; }
+  body:is([data-screen='help'], [data-screen='results']) #menu { background: rgb(30 23 16 / 0.8); }
+  #menu section[data-screen='help'] { width: 860px; grid-template-columns: 1fr 1.05fr; gap: 0 30px; }
+  #menu [data-screen='help'] > table { grid-column: 1; grid-row: 2 / span 2; }
+  #menu [data-screen='help'] > p { grid-column: 2; }
+  #menu [data-screen='help'] > button { grid-column: 1; }
+  #menu h2 { font-size: 32px; }
+  #menu h2.title { font-size: 46px; }
+  #menu p { margin: 6px 0 8px; font-size: 15px; line-height: 1.35; }
+  #menu h2 + button, #menu button { margin-top: 8px; min-height: 48px; align-items: center; font-size: 17px; }
+  #menu button small { font-size: 13px; }
+  #menu table { margin: 4px 0; font-size: 14px; }
+  #menu th, #menu td { padding-block: 2px; }
+  #loading p { font-size: 46px; }
+}
+@media (orientation: portrait) and (max-width: 700px) {
+  [data-touch] #turn { position: fixed; z-index: 3; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; background: #29211a; font: 500 24px 'Iowan Old Style', Palatino, Georgia, serif; }
+  #turn svg { width: 92px; color: var(--gold); }
+}

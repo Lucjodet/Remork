@@ -1,6 +1,7 @@
 // Grass, ferns and broad leaves beside the road, in chunks the camera can skip.
 import * as T from 'three'
 import { stage } from './band'
+import { detail } from './device'
 import { cos, random, sin, TAU } from './math'
 import { built } from './moat'
 import { stony } from './ruins'
@@ -68,10 +69,11 @@ function plant(column: number, leaves: number, len: number, wide: number, rise: 
 }
 
 export function undergrowth(leaves: T.Texture) {
+  const { grass: tufts, plants } = detail
   leaves.colorSpace = T.SRGBColorSpace
   const group = new T.Group(), rnd = random(404)
-  const grass = sway(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), 0.13, 62)
-  const leafy = sway(new T.MeshLambertMaterial({ map: leaves, alphaTest: 0.4, side: T.DoubleSide, color: 0xd8e0b8 }), 0.05, 85)
+  const grass = sway(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), 0.13, tufts.reach)
+  const leafy = sway(new T.MeshLambertMaterial({ map: leaves, alphaTest: 0.4, side: T.DoubleSide, color: 0xd8e0b8 }), 0.05, plants.reach)
   const kinds: [T.BufferGeometry, T.Material][] = [
     [tuft(), grass], [plant(0, 9, 0.95, 0.17, 1.15), leafy], [plant(1, 8, 0.8, 0.12, 1.5), leafy], [plant(2, 7, 0.62, 0.24, 1.25), leafy],
   ]
@@ -88,12 +90,12 @@ export function undergrowth(leaves: T.Texture) {
       const placed = new T.Matrix4().makeRotationY(rnd() * TAU).scale(new T.Vector3(size, size * (0.8 + 0.5 * rnd()), size)).setPosition(x, 0, z)
       if (Math.hypot(stage.x - x - mid.x, stage.z - z - mid.z) > stage.radius) lists[kind].push(placed)
     }
-    for (let n = 0; n < (jungle ? 495 : 405); n++) {
+    for (let n = 0; n < (jungle ? 495 : 405) * tufts.share; n++) {
       const i = c * step + rnd() * step, side = rnd() < 0.5 ? -1 : 1, near = rnd() < 0.6
       const { half, verge } = at(i), off = half + (near ? 0.3 + verge * rnd() : verge + 0.4 + 9 * rnd() ** 1.5)
       add(0, i, side * off, near ? 0.55 + 0.5 * rnd() : 0.8 + 1 * rnd())
     }
-    for (let n = 0; n < (jungle ? 126 : 39); n++) {
+    for (let n = 0; n < (jungle ? 126 : 39) * plants.share; n++) {
       const i = c * step + rnd() * step, side = rnd() < 0.5 ? -1 : 1
       const off = at(i).half + at(i).verge + 0.8 + (jungle ? 12 : 16) * rnd() ** 1.4
       add(1 + Math.floor(rnd() * 3), i, side * off, 0.8 + 1.1 * rnd())
@@ -105,7 +107,7 @@ export function undergrowth(leaves: T.Texture) {
       m.position.set(mid.x, 0.02, mid.z)
       m.receiveShadow = true
       m.computeBoundingSphere()
-      m.userData.reach = k ? 85 : 62
+      m.userData.reach = k ? plants.reach : tufts.reach
       group.add(m)
     })
   }

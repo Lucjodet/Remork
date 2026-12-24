@@ -2,6 +2,7 @@
 // motorbike and a painted carriage hitched over its back seat, with facing
 // benches under a canvas roof. Local +Z is forward.
 import * as T from 'three'
+import { light } from './device'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { abs, clamp, cos, damp, min, PI, sin } from './math'
 import { hitchBack, tongue } from './remork'
@@ -383,7 +384,7 @@ export function chassis(kit: Finishes, panel: T.Material | null, grounded = true
   root.add(bike, tow)
   const { fork, front, rear } = motorbike(roll, kit), { body, wheels } = carriage(tow, kit, panel)
   tow.position.z = -hitchBack
-  settle(root, [rear, front, ...wheels], !plain.on && grounded)
+  settle(root, [rear, front, ...wheels], !!panel)
   if (grounded) for (const [parent, w, d, z] of [[bike, 0.75, 2.1, 0], [tow, 2.5, 3.1, -tongue + 0.05]] as const) {
     const m = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-PI / 2), contact)
     m.position.set(0, 0.045, z)
@@ -419,6 +420,8 @@ export function vehicle(look?: { people: People; shine: T.Texture }) {
   // Without a look this is the ghost: one pale, see-through finish and no riders.
   const pale = new T.MeshBasicMaterial({ color: 0xd9efff, transparent: true, opacity: 0, depthWrite: false, depthFunc: T.LessEqualDepth })
   const skin = look && surface(look.shine), kit = (skin ?? pale) as T.Material
+  // Phones get the rivals' simpler build, in the player's own colours.
+  Object.assign(plain, { on: light, dyed: false })
   const frame = chassis(kit, look ? surface(look.shine, painted()) : null, !!look), { root, roll, body } = frame
   if (!look) {
     // Lay down depth first, so the ghost shows only its nearest surfaces.
@@ -433,13 +436,14 @@ export function vehicle(look?: { people: People; shine: T.Texture }) {
     }
   }
   const wear = look && clothed(look.people.faces, look.shine), behind = -hitchBack - tongue
-  const seated = look ? [person(look.people, 'rider0', seats[0], behind, wear!), person(look.people, 'rider1', seats[1], behind, wear!)] : []
-  const driver = look && person(look.people, 'driver', saddle, 0, wear!)
+  const seated = look ? [person(look.people, 'rider0', seats[0], behind, wear!, light ? 1 : 0), person(look.people, 'rider1', seats[1], behind, wear!, light ? 1 : 0)] : []
+  const driver = look && person(look.people, 'driver', saddle, 0, wear!, light ? 1 : 0)
   if (driver) {
     body.add(...seated.map((r) => r.root))
     roll.add(driver.root)
   }
   if (driver) helmet(driver.head, skin!, 0x1b1b1d, driver.head.position.clone().add(driver.root.position).toArray())
+  Object.assign(plain, { on: false, dyed: true })
   const spot = new T.Vector3(), up = new T.Vector3()
 
   const m = motion()

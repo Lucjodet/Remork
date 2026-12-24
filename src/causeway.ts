@@ -1,7 +1,8 @@
 // Angkor Thom's stonework outside the gates themselves: the rows of gods and
 // demons with their serpents, and the laterite city wall.
 import * as T from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { detail } from './device'
+import { block } from './block'
 import { instances } from './boxes'
 import { city } from './courses'
 import { abs, max, PI, random, sin, TAU } from './math'
@@ -83,7 +84,7 @@ export function causeway(parts: Awaited<ReturnType<typeof loadShapes>>) {
     stumps.push(new T.Matrix4().compose(new T.Vector3(x, h / 2 - 0.02, city.gate + side * (6.1 + 0.25 * rnd())), q.setFromEuler(e.set((rnd() - 0.5) * 0.2, (rnd() - 0.5) * 0.5, (rnd() - 0.5) * 0.2)).clone(), new T.Vector3(0.9 + 0.5 * rnd(), h, 0.75)))
     tones.push(new T.Color(0x8d7f69).multiplyScalar(0.7 + 0.45 * rnd()))
   }
-  group.add(instances(new RoundedBoxGeometry(1, 1, 1, 2, 0.13), weathered(0xffffff, 0.8), stumps, tones))
+  group.add(instances(block(2, 0.13), weathered(0xffffff, 0.8), stumps, tones))
 
   const frustum = new T.Frustum(), clip = new T.Matrix4(), ball = new T.Sphere(new T.Vector3(), 2.2)
   return {
@@ -98,7 +99,7 @@ export function causeway(parts: Awaited<ReturnType<typeof loadShapes>>) {
         const d = Math.hypot(o.x - camera.position.x, o.z - camera.position.z)
         ball.center.set(o.x, 1.4, o.z)
         if (d > 230 || (d > 12 && !frustum.intersectsSphere(ball))) continue
-        const level = d < 24 ? 0 : 1
+        const level = d < 24 * detail.closer ? 0 : 1
         const put = (b: number, m: T.Matrix4, c: T.Color) => {
           const i = n[b][level]++
           batches[b][level].setMatrixAt(i, m)
@@ -197,6 +198,6 @@ export function wall() {
     const x = south ? along : city.east + out, z = south ? out : city.gate + along, k2 = 0.5 + 0.5 * rnd()
     blocks.push(new T.Matrix4().compose(new T.Vector3(x, 0.12 * k2, z), q.setFromEuler(e.set(rnd() * 0.5, rnd() * TAU, rnd() * 0.5)).clone(), new T.Vector3(1.05 * k2, 0.5 * k2, 0.62 * k2)))
   }
-  group.add(instances(new RoundedBoxGeometry(1, 1, 1, 2, 0.1), weathered(0x6e4f41, 0.8), blocks))
+  group.add(instances(block(2, 0.1), weathered(0x6e4f41, 0.8), blocks))
   return group
 }

@@ -1,7 +1,8 @@
 // Ta Prohm outside the baked stones: the laterite walls, the blocks a falling
 // tree brought down, and the giant trees with their roots.
 import * as T from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { detail } from './device'
+import { block } from './block'
 import { instances } from './boxes'
 import { laterite } from './causeway'
 import { ruin } from './courses'
@@ -60,7 +61,7 @@ export function walls() {
     const u = a + (b - a) * rnd(), v = line + (rnd() < 0.5 ? -1 : 1) * (1.6 + 1.1 * rnd() ** 2), x = upright ? v : u, z = upright ? u : v
     if (hypot(x - arch[0], z - arch[1]) > 9) drop(x, 0.12, z, 0.5 + 0.5 * rnd(), 0.7)
   }
-  group.add(instances(new RoundedBoxGeometry(1, 1, 1, 1, 0.1), weathered(0xffffff, 0.85), blocks, tones))
+  group.add(instances(block(1, 0.1), weathered(0xffffff, 0.85), blocks, tones))
   return group
 }
 
@@ -115,8 +116,8 @@ export function giants(parts: Awaited<ReturnType<typeof loadShapes>>, trees: Awa
       for (const t of all) {
         const d = hypot(t.x - camera.position.x, t.z - camera.position.z)
         if (d > 40 && !frustum.intersectsSphere(t.ball)) continue
-        put(trunks[t.model][d < (t.model === 'buttress' ? 20 : 34) ? 0 : 1], t.m)
-        if (t.crown) put(crowns[t.kind][d < 26 ? 0 : 1], t.crown)
+        put(trunks[t.model][d < (t.model === 'buttress' ? 20 : 34) * detail.closer ? 0 : 1], t.m)
+        if (t.crown) put(crowns[t.kind][d < 26 * detail.closer ? 0 : 1], t.crown)
       }
       for (const o of every) {
         o.visible = o.count > 0
