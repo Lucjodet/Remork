@@ -1,11 +1,12 @@
 // Bayon's trees at three distances: a light mesh nearby, a lighter one further
 // out, and beyond that a card showing one of eight photographs of the original.
 import * as T from 'three'
+import { detail } from './device'
 import type { loadTrees } from './library'
 import { TAU } from './math'
 
 export interface Site { x: number; z: number; height: number; turn: number }
-export const reach = { near: 26, mid: 78 }
+export const reach = detail.tree
 
 function barkMaterial(grain: T.Texture) {
   const m = new T.MeshLambertMaterial({ map: grain, vertexColors: true })

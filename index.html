@@ -2,7 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#29211a" />
     <title>Remork</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23c2402f' d='M1 5h14l-2-3H3zM2 9h12v3H2z'/%3E%3Ccircle cx='4' cy='13' r='2'/%3E%3Ccircle cx='12' cy='13' r='2'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="/src/style.css" />
@@ -35,6 +38,19 @@
       <p id="notice" role="status"></p>
       <div id="tags" aria-hidden="true"></div>
     </div>
+    <div id="touch" aria-label="Touch controls">
+      <div id="stick"><i></i></div>
+      <div id="pads">
+        <button type="button" tabindex="-1" data-pad="KeyF" id="pad-fruit">Throw</button>
+        <button type="button" tabindex="-1" data-pad="boost" id="pad-boost">Boost</button>
+        <button type="button" tabindex="-1" data-pad="brake">Brake</button>
+        <button type="button" tabindex="-1" data-pad="drift">Drift</button>
+      </div>
+      <div id="corner">
+        <button type="button" tabindex="-1" data-pad="KeyC" aria-label="Passenger view"><svg viewBox="0 0 24 24"><path d="M2 12s4-6.5 10-6.5S22 12 22 12s-4 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg></button>
+        <button type="button" tabindex="-1" data-pad="Escape" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+      </div>
+    </div>
     <div id="menu" hidden>
       <section data-screen="start" aria-label="Start">
         <h2 class="title">Remork</h2>
@@ -50,6 +66,7 @@
         <h2>Paused</h2>
         <button type="button" data-do="resume">Continue</button>
         <button type="button" data-do="again">Restart</button>
+        <button type="button" data-do="recover" class="thumbs">Back on the road</button>
         <button type="button" data-do="help">How to drive</button>
         <button type="button" data-do="mute">Sound<small id="mute-note">On</small></button>
         <button type="button" data-do="music">Music<small id="music-note">On</small></button>
@@ -64,6 +81,16 @@
       </section>
       <section data-screen="help" aria-label="How to drive" hidden>
         <h2>How to drive</h2>
+        <table id="moves" class="thumbs">
+          <tbody>
+            <tr><th>Steer</th><td>Slide your left thumb</td></tr>
+            <tr><th>Accelerate</th><td>By itself</td></tr>
+            <tr><th>Brake, reverse</th><td>Hold Brake</td></tr>
+            <tr><th>Drift</th><td>Hold Drift in a corner</td></tr>
+            <tr><th>Boost</th><td>Hold Boost, while it has gold in it</td></tr>
+            <tr><th>Throw fruit</th><td>Tap Throw when it turns gold</td></tr>
+          </tbody>
+        </table>
         <table id="keys">
           <thead><tr><th></th><th>Keyboard</th><th>Gamepad</th></tr></thead>
           <tbody>
@@ -92,6 +119,7 @@
       <div></div>
       <div class="actions"><button id="credits-close" type="button">Close</button></div>
     </aside>
+    <div id="turn"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="22" y="8" width="20" height="36" rx="4"/><path d="M8 40a26 26 0 0 0 20 17M28 57l-7-5M28 57l-6 5"/></svg><p>Turn your phone sideways</p></div>
     <div id="loading" role="status"><p>Remork</p><small id="loading-text">Waking the temple…</small></div>
     <aside id="tune" hidden>
       <h2>Handling</h2>

@@ -2,6 +2,7 @@
 // (`sort`) and where it sits on the resting vehicle (`rest`), so paint fades,
 // vinyl creases, steel rusts and red dust settles where it would on a real one.
 import * as T from 'three'
+import { light } from './device'
 
 /** Finish numbers, as stored in `sort`. Ten more means "in the livery colour". */
 export const sorts = { cloth: 0, paint: 1, chrome: 2, glow: 3, vinyl: 4, wood: 5, rubber: 6 } as const
@@ -116,7 +117,7 @@ export function openness(s: { uniforms: Record<string, unknown> }) {
   s.uniforms.shadeSize = volume.size
 }
 export function surface(shine: T.Texture, map: T.Texture | null = null) {
-  const m = new T.MeshPhysicalMaterial({ vertexColors: true, side: T.DoubleSide, envMap: shine, clearcoat: 1, clearcoatRoughness: 0.16, map })
+  const m = new T.MeshPhysicalMaterial({ vertexColors: true, side: T.DoubleSide, envMap: shine, clearcoat: light ? 0 : 1, clearcoatRoughness: 0.16, map })
   m.customProgramCacheKey = () => 'remork'
   m.onBeforeCompile = (s) => {
     openness(s)
@@ -135,9 +136,9 @@ export function surface(shine: T.Texture, map: T.Texture | null = null) {
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = kMetal;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = raise(-vViewPosition, normal, kHeight, side_);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * kLamp;')
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.clearcoat = kCoat;')
+      .replace('#include <lights_physical_fragment>', light ? '#include <lights_physical_fragment>' : '#include <lights_physical_fragment>\n material.clearcoat = kCoat;')
       .replace('#include <aomap_fragment>', `float shut = .12 + .88 * kOpen;
-        reflectedLight.indirectDiffuse *= shut; reflectedLight.indirectSpecular *= shut * shut; clearcoatSpecularIndirect *= shut * shut;
+        reflectedLight.indirectDiffuse *= shut; reflectedLight.indirectSpecular *= shut * shut; ${light ? '' : 'clearcoatSpecularIndirect *= shut * shut;'}
         reflectedLight.directDiffuse *= .6 + .4 * kOpen;`)
   }
   return m

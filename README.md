@@ -1,6 +1,6 @@
 # Remork
 
-**[Play it in the browser](https://lucjodet.github.io/Remork/)** (a computer with a keyboard or gamepad; about 30 MB to load)
+**[Play it in the browser](https://lucjodet.github.io/Remork/)** (computer, tablet or phone; about 22 MB to load)
 
 A tuk-tuk racing game in the temples of Angkor, built up to the second track of phase 4 in the [game plan](TukTuk-racing-plan.md): three-lap races against five rivals at three levels, and a time trial against the ghost of your best lap, on three tracks. In a race, your passengers throw fruit at the rivals, and theirs throw back.
 
@@ -34,7 +34,15 @@ npm run dev
 | Music on or off | N | |
 | Handling sliders | T | |
 
+On a phone or tablet, slide your left thumb to steer; the remork accelerates by itself. The right thumb has Throw, Boost, Brake and Drift, and can roll from one to the next. Boost fills with gold as tips come in, and Throw turns gold when a rival is in range. Phones are played sideways. A key or a gamepad hides the touch controls until the next touch.
+
 Drifting fills the tip meter quickly and clean driving fills it slowly. Hitting things, other remorks included, and jackknifing drain it. Menus work with the arrows and Enter, a gamepad or a mouse. The best lap and its ghost are saved in the browser, only on the default handling and never from the autopilot. The same goes for your best finish at each level. Each track keeps its own records. Choosing another track reloads the page, because only one track's scenery is loaded at a time.
+
+## Phones
+
+Phones and tablets draw a lighter picture: fewer pixels, a smaller shadow map, nearer changes to simple trees, less grass, plain stone blocks, textures at half size and the rivals' simpler remork for the player. `src/device.ts` holds all of these numbers. If frames still come too slowly, the game lowers its sharpness in steps, and takes the last step back if it did not help. The busiest places draw 400,000 to 500,000 triangles, against 1.2 to 1.5 million on a computer.
+
+To try it on a computer, add `?touch` to the address for both the controls and the lighter picture, or `?light` for the picture alone. `?full` gives a phone the computer's picture.
 
 ## Fruit
 
@@ -106,6 +114,8 @@ Both recordings were uploaded as CC0 (public domain): [Kun Khmer fight music](ht
 | `src/ruins.ts` | Ta Prohm's laterite walls, fallen blocks and giant trees |
 | `src/look.ts`, `src/library.ts`, `src/sun.ts` | Light, sky and fog; asset loading; sun direction |
 | `src/jungle.ts`, `src/roadside.ts` | Trees, stalls and people, with detail by distance |
+| `src/device.ts`, `src/touch.ts` | Which picture a device gets; steering and buttons for thumbs |
+| `src/block.ts` | One stone block, rounded on computers and plain on phones |
 | `src/main.ts`, `src/controls.ts`, `src/menu.ts`, `src/panel.ts`, `src/credits.ts` | Loop, camera, HUD, input, screens, sliders, credits |
 | `tools/bake/` | Asset step |
 | `tools/telemetry.test.ts` | Prints handling traces and compares driving styles |

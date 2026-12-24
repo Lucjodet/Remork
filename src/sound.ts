@@ -313,9 +313,10 @@ export function sound(muted: boolean, tuneful = true) {
   }
   const wake = () => {
     if (!ctx) prepare()
-    if (ctx!.state === 'suspended' && !document.hidden && !still) ctx!.resume()
+    if (ctx!.state !== 'running' && !document.hidden && !still) ctx!.resume()
   }
-  for (const e of ['keydown', 'pointerdown']) addEventListener(e, wake)
+  // Phones only let a finished tap start the sound.
+  for (const e of ['keydown', 'pointerdown', 'pointerup', 'touchend', 'click']) addEventListener(e, wake)
   document.addEventListener('visibilitychange', () => (document.hidden || still ? ctx?.suspend() : ctx?.resume()))
   return {
     get muted() { return muted },

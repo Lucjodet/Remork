@@ -2,7 +2,7 @@
 // body on short posts, rising to a hooded fan of heads where it ends. In the
 // jungle it is a low line of tumbled laterite blocks.
 import * as T from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { block } from './block'
 import { instances } from './boxes'
 import { grain } from './ground'
 import { abs, atan2, cos, hypot, max, min, PI, random, sin } from './math'
@@ -89,8 +89,8 @@ export function rails() {
   const body = new T.Mesh(g, stone)
   body.castShadow = body.receiveShadow = true
   group.add(body)
-  group.add(instances(new RoundedBoxGeometry(1, 1, 1, 1, 0.09), stone, posts))
-  group.add(instances(new RoundedBoxGeometry(1, 1, 1, 1, 0.12), weathered(0xffffff, 0.8), blocks, tones))
+  group.add(instances(block(1, 0.09), stone, posts))
+  group.add(instances(block(1, 0.12), weathered(0xffffff, 0.8), blocks, tones))
   group.add(instances(hood(), stone, ends))
   return group
 }

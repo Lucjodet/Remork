@@ -3,6 +3,7 @@ import { autopilot } from './autopilot'
 import { stage } from './band'
 import { poll, pressed, read, rumble } from './controls'
 import { credits } from './credits'
+import { detail, light, touch } from './device'
 import { effects } from './effects'
 import { fleet } from './fleet'
 import { basket, kinds, opening, windup } from './fruit'
@@ -20,6 +21,7 @@ import { scenery } from './scenery'
 import { sound } from './sound'
 import { city, courses, ruin } from './courses'
 import { course, length, point, samples, surfaceAt, trackKey } from './track'
+import { pad, show, touchpad } from './touch'
 import { defaults } from './tuning'
 import { vehicle, type Pose } from './vehicle'
 
@@ -55,13 +57,35 @@ let bayon: Awaited<ReturnType<typeof look>>
 let cart: ReturnType<typeof vehicle>, spirit: ReturnType<typeof vehicle>, pack5: ReturnType<typeof fleet>, fruit: ReturnType<typeof orchard>
 const fx = effects(scene)
 const camera = new T.PerspectiveCamera(62, 1, 0.1, 700)
+let crisp = 1 // lowered on phones that cannot keep up
 function resize() {
-  renderer.setPixelRatio(min(devicePixelRatio, Math.sqrt(4_200_000 / (innerWidth * innerHeight))))
+  renderer.setPixelRatio(min(devicePixelRatio, Math.sqrt((detail.pixels * crisp) / (innerWidth * innerHeight))))
   renderer.setSize(innerWidth, innerHeight, false)
   camera.aspect = innerWidth / innerHeight
 }
 addEventListener('resize', resize)
 resize()
+/** Phones only: draw fewer pixels while frames come too slowly. */
+const pace = { frames: 0, time: 0, was: 0, done: !light }
+function keepUp(elapsed: number) {
+  if (pace.done || document.hidden) return
+  pace.time += elapsed
+  if (++pace.frames < 90) return
+  const each = pace.time / pace.frames
+  pace.frames = pace.time = 0
+  if (pace.was && each > pace.was * 0.93) {
+    // Fewer pixels did not help (a battery saver, say), so take the last cut back.
+    crisp /= 0.75
+    pace.done = true
+  } else if (each > 1 / 48 && crisp > 0.45) {
+    crisp *= 0.75
+    pace.was = each
+  } else {
+    pace.was = 0
+    return
+  }
+  resize()
+}
 
 // Run state
 const tuning = loadTuning()
@@ -110,6 +134,7 @@ function begin(solo: boolean) {
   shown = false
   tape.clear()
   fx.clear()
+  thumbs.release()
   document.body.dataset.mode = solo ? 'trial' : 'race'
   $('rank').textContent = 'Remork'
   $('board').replaceChildren()
@@ -155,6 +180,9 @@ function larder(left: number, name: string) {
     return e
   }))
   $('basket').classList.toggle('empty', !left)
+  // The phone's own button shows the same.
+  $('pad-fruit').dataset.left = String(left)
+  $('pad-fruit').classList.toggle('aim', left > 0 && !!name)
   $('fruit-label').textContent = !left ? 'Empty · pass a stall' : name ? `F to throw at ${name}` : 'Fruit · F to throw'
 }
 function showDelta() {
@@ -270,6 +298,16 @@ function drawMap() {
 }
 panel($('tune'), tuning, () => (tuned = JSON.stringify(defaults) !== JSON.stringify(tuning)))
 
+const thumbs = touchpad($('touch'), (code) => pressed.push(code))
+if (touch) show(true)
+/** Phones play lying down, and without the browser's bars where that is allowed. */
+const upright = matchMedia('(orientation: portrait) and (max-width: 700px)')
+upright.addEventListener('change', () => pad.on && upright.matches && !screens.now && !auto && pause())
+function fill() {
+  if (!pad.on || document.fullscreenElement) return
+  const turn = () => (screen.orientation as ScreenOrientation & { lock?(o: string): Promise<void> }).lock?.('landscape')
+  document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(turn).catch(() => {})
+}
 const showCredits = credits($('credits'))
 const mute = () => {
   save(muteKey, audio.toggle())
@@ -295,6 +333,7 @@ const setLevel = (by: number) => {
   notes()
 }
 const pause = () => {
+  thumbs.release()
   screens.show('pause')
   notes()
   audio.pause(true)
@@ -310,7 +349,8 @@ const quit = () => {
 }
 const back = () => screens.back()
 const screens = menu($('menu'), {
-  race: () => begin(false), trial: () => begin(true), again: () => begin(race.solo), quit, resume, mute, music, back,
+  race: () => { fill(); begin(false) }, trial: () => { fill(); begin(true) }, again: () => begin(race.solo), quit,
+  resume: () => { fill(); resume() }, recover: () => { resume(); recover() }, mute, music, back,
   help: () => screens.over('help'), credits: showCredits, 'level:next': () => setLevel(1), 'level:last': () => setLevel(-1),
   'track:next': () => setTrack(1), 'track:last': () => setTrack(-1),
 })
@@ -480,7 +520,7 @@ function splashed(kind: number) {
     }
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
     svg.setAttribute('viewBox', '0 0 100 100')
-    svg.style.cssText = `left:${x}%;top:${y}%;width:${190 + 130 * any()}px;animation-delay:${i * 0.03}s`
+    svg.style.cssText = `left:${x}%;top:${y}%;width:${(190 + 130 * any()) * clamp(innerHeight / 700, 0.5, 1)}px;animation-delay:${i * 0.03}s`
     svg.innerHTML = `<filter id="run${i}" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="2.1" result="b"/><feColorMatrix in="b" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 19 -8" result="s"/><feGaussianBlur in="s" stdDeviation="1.5" result="h"/><feSpecularLighting in="h" surfaceScale="3" specularConstant=".75" specularExponent="26" lighting-color="#fff" result="l"><feDistantLight azimuth="235" elevation="48"/></feSpecularLighting><feComposite in="l" in2="s" operator="in" result="l"/><feMerge><feMergeNode in="s"/><feMergeNode in="l"/></feMerge></filter><g fill="${color}" filter="url(#run${i})">${drops}</g>`
     svg.addEventListener('animationend', () => svg.remove())
     return svg
@@ -626,9 +666,9 @@ function frame(alpha: number, elapsed: number, now: number) {
   camera.updateProjectionMatrix()
 
   // Snap the shadow frame to whole texels so edges do not crawl.
-  const grid = 96 / 2048
-  const cx = Math.round((pose.x + sin(swing) * 22) / grid) * grid,
-    cz = Math.round((pose.z + cos(swing) * 22) / grid) * grid
+  const { size, reach, ahead } = detail.shadow, grid = (2 * reach) / size
+  const cx = Math.round((pose.x + sin(swing) * ahead) / grid) * grid,
+    cz = Math.round((pose.z + cos(swing) * ahead) / grid) * grid
   sun.target.position.set(cx, 0, cz)
   sun.position.copy(toSun).multiplyScalar(86).add(sun.target.position)
   camera.updateMatrixWorld()
@@ -652,6 +692,7 @@ function frame(alpha: number, elapsed: number, now: number) {
   const bar = $('meter')
   ;(bar.firstElementChild as HTMLElement).style.transform = `scaleX(${r.meter})`
   bar.classList.toggle('on', r.boosting)
+  if (pad.on) $('pad-boost').style.setProperty('--fill', r.meter.toFixed(2))
   hud()
   board(now)
   if (over && !shown && since > 3.4) {
@@ -678,6 +719,7 @@ function loop(now: number) {
     debt -= dt
   }
   frame(held ? 1 : debt / dt, elapsed, now / 1000)
+  if (!held) keepUp(elapsed)
 }
 async function start() {
   document.title = `Remork · ${course.name}`

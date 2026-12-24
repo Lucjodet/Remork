@@ -12,7 +12,7 @@ export type Finishes = T.Material
 
 /** Rivals share one mesh per moving part, built plainer. Colours listed here
  *  become the rival's own. */
-export const plain = { on: false }
+export const plain = { on: false, dyed: true }
 const livery = new Map([[0x96170f, 0.62], [0x7d1a14, 0.5], [0x4f100c, 0.26], [0x16407c, 0.28]])
 
 export class Part {
@@ -31,7 +31,7 @@ export class Part {
     for (const k of Object.keys(flat.attributes)) if (k !== 'position' && k !== 'normal') flat.deleteAttribute(k)
     if (!flat.attributes.normal) flat.computeVertexNormals()
     flat.applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(...turn)).setPosition(...at))
-    const dye = plain.on ? livery.get(color) : undefined
+    const dye = plain.on && plain.dyed ? livery.get(color) : undefined
     const c = dye ? new T.Color(dye, dye, dye) : new T.Color(color), n = flat.attributes.position.count, data = new Float32Array(n * 3)
     for (let i = 0; i < n; i++) c.toArray(data, i * 3)
     flat.setAttribute('color', new T.BufferAttribute(data, 3))
