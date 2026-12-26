@@ -144,4 +144,6 @@ Phases 0 and 1 do not depend on each other. They answer the two questions that c
 
 **Phase 5, phones (24 December 2026):** first version. Touch controls with automatic acceleration, menus and race display laid out for a phone on its side, and a lighter picture (see the README). In an imitated phone the busiest place has about 500,000 triangles, against a target of 400,000. It was checked with imitated touches in Chrome and in Safari's engine, not yet on a real phone, so speed, heat and memory there are still unknown. Next: load each track only when it is chosen, which should halve the download.
 
-**Driver selection (26 December 2026):** built. An arcade-style screen before each race or time trial offers five invented drivers, each with their own clothes and remork colours. The choice changes only the look. Giving the drivers different strengths is still open; it would need new balance runs and separate best laps.
+**Driver selection (26 December 2026):** built. An arcade-style screen before each race or time trial offers five invented drivers, each with their own clothes and remork colours. The choice changed only the look at first.
+
+**Driver skills (26 December 2026):** built. Five ratings and one special skill set the drivers apart, and each has their own best laps. In simulated laps driven alone, averaged over the three tracks, the five are within 1.7% of each other. Kosal is quickest on Ta Prohm and Visoth on Angkor Thom. As before, a person still has to judge the balance.

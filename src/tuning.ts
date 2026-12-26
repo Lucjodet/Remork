@@ -13,6 +13,7 @@ export const defaults = {
   trailerPull: 0.22, // how strongly the carriage pushes the bike around
   straighten: 5, // assistance that brings the carriage back in line
   jackknife: 60, // degrees at the hitch
+  grass: 1, // how much the grass slows you
 }
 export type Tuning = typeof defaults
 export const ranges: Record<keyof Tuning, [min: number, max: number, step: number, label: string]> = {
@@ -29,4 +30,5 @@ export const ranges: Record<keyof Tuning, [min: number, max: number, step: numbe
   trailerPull: [0, 0.8, 0.02, 'Carriage push'],
   straighten: [0, 16, 0.5, 'Carriage assist'],
   jackknife: [45, 85, 1, 'Jackknife angle'],
+  grass: [0, 2, 0.1, 'Grass drag'],
 }

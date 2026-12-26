@@ -36,13 +36,23 @@ npm run dev
 
 On a phone or tablet, slide your left thumb to steer; the remork accelerates by itself. The right thumb has Throw, Boost, Brake and Drift, and can roll from one to the next. Boost fills with gold as tips come in, and Throw turns gold when a rival is in range. Phones are played sideways. A key or a gamepad hides the touch controls until the next touch.
 
-Drifting fills the tip meter quickly and clean driving fills it slowly. Hitting things, other remorks included, and jackknifing drain it. Menus work with the arrows and Enter, a gamepad or a mouse. The best lap and its ghost are saved in the browser, only on the default handling and never from the autopilot. The same goes for your best finish at each level. Each track keeps its own records. Choosing another track reloads the page, because only one track's scenery is loaded at a time.
+Drifting fills the tip meter quickly and clean driving fills it slowly. Hitting things, other remorks included, and jackknifing drain it. Menus work with the arrows and Enter, a gamepad or a mouse. The best lap and its ghost are saved in the browser, only on the default handling and never from the autopilot. The same goes for your best finish at each level. Each track keeps its own records, with a best lap for each driver. Choosing another track reloads the page, because only one track's scenery is loaded at a time.
 
 ## Drivers
 
-**Race** and **Time trial** first ask who drives: Rithy, Samnang, Kosal, Oddom or Visoth. Left and right choose, Enter starts; with a mouse or a thumb, a second tap on the same portrait starts too. The game remembers the choice. The five are invented people, and they all drive the same.
+**Race** and **Time trial** first ask who drives: Rithy, Samnang, Kosal, Oddom or Visoth. Left and right choose, Enter starts; with a mouse or a thumb, a second tap on the same portrait starts too. The game remembers the choice. The five are invented people, each with strengths, weaknesses and one special skill:
 
-`src/drivers.ts` holds their clothes, hair, faces and the colours of their remorks. `src/people.ts` dresses them and `src/vehicle.ts` repaints the remork, so a new driver needs no new model. After changing one, run `npm run bake:portraits` to retake the portraits on their tiles (`src/assets/drivers.webp`).
+| Driver | Speed | Pickup | Corners | Steady | Fruit | Special skill |
+| --- | --- | --- | --- | --- | --- | --- |
+| Rithy | 3 | 1 | 3 | 5 | 3 | Old hand: recovers from crashes and fruit in half the time |
+| Samnang | 3 | 2 | 3 | 2 | 5 | Crowd favourite: tips fill the boost half as fast again |
+| Kosal | 2 | 3 | 5 | 3 | 2 | Grass cutter: grass hardly slows the remork |
+| Oddom | 3 | 5 | 3 | 1 | 3 | Always late: sets off with a full tank of boost |
+| Visoth | 5 | 3 | 1 | 3 | 3 | Long sprint: boost lasts a third longer |
+
+A rating of 3 is the standard remork. Steady is how firmly the carriage follows and how far it may swing before it folds; Fruit is the number in the basket at the start and how well the passengers aim. Everyone has 15 points. `src/skills.ts` turns ratings into handling, on top of the values in the tuning panel, so the bars on the screen are the real thing. Rivals keep their own habits. Each driver has a best lap and a ghost on every track; the best finish at each level is shared. `TRACK=taprohm npx vitest run --dir tools skills --silent=false` prints lap times and races for all five after a change.
+
+`src/drivers.ts` holds their ratings, clothes, hair, faces and the colours of their remorks. `src/people.ts` dresses them and `src/vehicle.ts` repaints the remork, so a new driver needs no new model. After changing one, run `npm run bake:portraits` to retake the portraits on their tiles (`src/assets/drivers.webp`).
 
 `npm run preview:photos` (Mac only) makes portraits from the images in `photos/`, named after the drivers, and writes `photos/portraits.webp` for previewing in `npm run dev`. Copying it to `src/assets/drivers.webp` updates the portraits in the built game as well. Publishing photographs of people needs a licence and their consent.
 
@@ -54,7 +64,7 @@ To try it on a computer, add `?touch` to the address for both the controls and t
 
 ## Fruit
 
-Press F and a passenger throws a mango, a dragon fruit or a coconut at the nearest rival up to 30 m ahead, or up to 15 m behind if nobody is ahead. The rival with the gold name tag is the next target. Throws lead the target but do not follow it, so a change of line dodges them. A hit pulls the bars towards the nearer edge of the road until the rival is on the grass, and earns you $0.50 and some boost. You start with three and carry up to five; every stall you pass hands up one more. Nobody throws in the first three seconds or at anyone who was just hit, and spectators and monks are never targets.
+Press F and a passenger throws a mango, a dragon fruit or a coconut at the nearest rival up to 30 m ahead, or up to 15 m behind if nobody is ahead. The rival with the gold name tag is the next target. Throws lead the target but do not follow it, so a change of line dodges them. A hit pulls the bars towards the nearer edge of the road until the rival is on the grass, and earns you $0.50 and some boost. You start with one for each point of the driver's Fruit rating, from two to five, and carry up to five; every stall you pass hands up one more. Nobody throws in the first three seconds or at anyone who was just hit, and spectators and monks are never targets.
 
 The rules are in `src/fruit.ts` and `src/race.ts`; how often rivals throw (`throws`) and how far they miss by (`wild`) are set per level in `src/rivals.ts`. `npx vitest run --dir tools balance --silent=false` prints how much throwing is worth.
 
@@ -109,7 +119,7 @@ Both recordings were uploaded as CC0 (public domain): [Kun Khmer fight music](ht
 | `src/race.ts`, `src/rivals.ts`, `src/line.ts` | Start, positions, finish and tips; how rivals drive; the racing line |
 | `src/laps.ts`, `src/ghost.ts`, `src/autopilot.ts` | Timing and splits; recording and replaying the best lap; a simple driver |
 | `src/fruit.ts`, `src/orchard.ts` | Who gets fruit thrown at them, how it flies and what it does; how it looks |
-| `src/drivers.ts` | The five drivers to choose from: names, clothes and paint |
+| `src/drivers.ts`, `src/skills.ts` | The five drivers to choose from: names, clothes, paint and ratings; what a rating is worth |
 | `src/people.ts` | The riders: skin, cloth and straw, bending arms, throwing |
 | `src/vehicle.ts`, `src/workshop.ts` | The remork; the kit that builds its parts |
 | `src/surface.ts` | What the remorks are made of: enamel, canvas, vinyl, steel, wood and rubber, with wear, dust and shade |
