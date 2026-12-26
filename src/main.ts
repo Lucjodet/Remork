@@ -356,6 +356,12 @@ const tiles = cast.map((d, i) => {
   return b
 })
 $('cast').append(...tiles)
+if (import.meta.env.DEV) {
+  // Portraits made from photographs that are only on this computer, if there are any.
+  const own = new Image()
+  own.onload = () => tiles.forEach((b) => ((b.firstElementChild as HTMLElement).style.backgroundImage = `url(${own.src})`))
+  own.src = '/photos/portraits.webp'
+}
 let whirl = 0 // the camera swinging round to the next driver
 function pick(i: number, quietly = false) {
   if (leaving) return
