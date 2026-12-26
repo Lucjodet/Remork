@@ -44,7 +44,7 @@ Drifting fills the tip meter quickly and clean driving fills it slowly. Hitting 
 
 `src/drivers.ts` holds their clothes, hair, faces and the colours of their remorks. `src/people.ts` dresses them and `src/vehicle.ts` repaints the remork, so a new driver needs no new model. After changing one, run `npm run bake:portraits` to retake the portraits on their tiles (`src/assets/drivers.webp`).
 
-`npm run preview:photos` (Mac only) makes portraits from photographs in `photos/`, named after the drivers. They show only in `npm run dev`: the folder is not in Git and the built game leaves them out. Publishing photographs of people needs a licence and their consent.
+`npm run preview:photos` (Mac only) makes portraits from the images in `photos/`, named after the drivers, and writes `photos/portraits.webp` for previewing in `npm run dev`. Copying it to `src/assets/drivers.webp` updates the portraits in the built game as well. Publishing photographs of people needs a licence and their consent.
 
 ## Phones
 
