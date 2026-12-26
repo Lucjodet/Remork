@@ -7,7 +7,6 @@ import { clamp, lerp, max, min, PI, random } from './math'
 import cues from './music.json'
 import shoutFile from './assets/shouts.m4a?url'
 import calls from './shouts.json'
-import type { Voice } from './drivers'
 import type { Surface } from './track'
 
 export interface Heard {
@@ -288,21 +287,21 @@ export function mix(ctx: BaseAudioContext) {
       for (let k = 0; k < 4; k++) burst(at + 0.04 + 0.035 * k + 0.02 * rnd(), 0.05, 1100 + 900 * rnd(), 3, 0.32 * near)
     },
     /** A driver yelling one of the insults, with the temple walls answering. */
-    shout(line: number, voice: Voice, near: number, side: number) {
-      if (!songs) return
-      const [from, long] = calls[voice.who][line], at = ctx.currentTime + 0.01, pan = ctx.createStereoPanner(), source = ctx.createBufferSource()
-      const direct = gain(near, pan), echo = gain(0.2 * near, pan), delay = ctx.createDelay(0.5)
+    shout(line: number, voice: number, near: number, side: number) {
+      const clip = calls[voice][line]
+      if (!songs || !clip) return
+      const [from, long] = clip, at = ctx.currentTime + 0.01, pan = ctx.createStereoPanner(), source = ctx.createBufferSource()
+      const direct = gain(1.7 * near, pan), echo = gain(0.25 * near, pan), delay = ctx.createDelay(0.5)
       pan.pan.value = side * 0.7
       pan.connect(out)
       delay.delayTime.value = 0.17
       delay.connect(filter('lowpass', 1800, 0.5, echo))
       source.buffer = songs.shouts
-      source.playbackRate.value = voice.pitch
       source.connect(direct)
       source.connect(delay)
       source.start(at, max(0, from - 0.04), long + 0.12)
       source.onended = () => setTimeout(() => pan.disconnect(), 400)
-      yelled = at + long / voice.pitch
+      yelled = at + long
     },
     /** A fruit dropped into the basket. */
     restock() {
@@ -365,7 +364,7 @@ export function sound(muted: boolean, tuneful = true) {
     },
     toss: (near: number) => { if (ctx?.state === 'running' && near > 0.02) live!.toss(near) },
     splat: (near: number) => { if (ctx?.state === 'running' && near > 0.02) live!.splat(near) },
-    shout: (line: number, voice: Voice, near: number, side: number) => { if (ctx?.state === 'running' && near > 0.02) live!.shout(line, voice, near, side) },
+    shout: (line: number, voice: number, near: number, side: number) => { if (ctx?.state === 'running' && near > 0.02) live!.shout(line, voice, near, side) },
     restock: () => { if (ctx?.state === 'running') live!.restock() },
     pick: (sure: boolean) => { if (ctx?.state === 'running') live!.pick(sure) },
     boost: () => { if (ctx?.state === 'running') live!.boost() },

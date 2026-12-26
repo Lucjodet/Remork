@@ -148,4 +148,4 @@ Phases 0 and 1 do not depend on each other. They answer the two questions that c
 
 **Driver skills (26 December 2026):** built. Five ratings and one special skill set the drivers apart, and each has their own best laps. In simulated laps driven alone, averaged over the three tracks, the five are within 1.7% of each other. Sophak is quickest on Ta Prohm and Visoth on Angkor Thom. As before, a person still has to judge the balance.
 
-**Insults (26 December 2026):** built. Drivers yell mild Khmer insults when overtaking, bumped or hit by fruit, with a translated speech bubble. The voices are synthetic for now; recordings of real people would be better, and a Khmer speaker should check the lines.
+**Insults (26 December 2026):** built. Drivers yell mild Khmer insults when overtaking, bumped or hit by fruit, with a translated speech bubble. The first synthetic voices turned out to be unintelligible and were replaced the same day by a better model, with a speech recogniser checking every clip. Recordings of real people would still be better, and a Khmer speaker should check the lines.

@@ -135,8 +135,7 @@ let called = 4 // last number called before the start
 let since = 0 // seconds since the player finished
 let shown = false // results
 let glee = 0 // seconds the passengers go on celebrating a hit
-const voiced = false // the first voices were poor; bubbles only until better ones are made
-let banter = new Banter(race), yell: { shout: Shout; left: number; heard: boolean } | null = null
+let banter = new Banter(race, cast[who].voice), yell: { shout: Shout; left: number; heard: boolean } | null = null
 
 let leaving = 0 // the pause between choosing a driver and the grid
 function begin(solo: boolean) {
@@ -144,7 +143,7 @@ function begin(solo: boolean) {
   const marks = race.solo && race.me.skill === skill ? race.me.laps.bestMarks : ghost && ghost.time === best ? ghost.marks : null
   race = new Race(tuning, solo, level, solo ? best : null, skill)
   race.me.color = cast[who].color
-  banter = new Banter(race)
+  banter = new Banter(race, cast[who].voice)
   yell = null
   clearTimeout(leaving)
   leaving = 0
@@ -594,7 +593,7 @@ function yelling(elapsed: number, ear: (o: { x: number; z: number }, reach: numb
     words.textContent = insults[line].km
     meaning.textContent = `${own ? cast[who].name : by.name}: ${insults[line].en}`
     bubble.style.setProperty('--own', tint(by.color))
-    if (voiced) audio.shout(line, (own ? cast[who].voice : by.driver?.voice) ?? { who: 0, pitch: 1 }, own ? 0.75 : from.near ** 0.7, own ? 0 : from.side)
+    audio.shout(line, banter.voice(by), own ? 0.75 : from.near ** 0.7, own ? 0 : from.side)
   }
   // Over a rival's head, but across the player's own carriage, clear of the road.
   spotted.set(x - (own ? sin(tow) * 2.2 : 0), own ? 1.5 : 3.1, z - (own ? cos(tow) * 2.2 : 0)).project(camera)
