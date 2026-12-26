@@ -177,9 +177,18 @@ body:not([data-mode='race']) #pad-fruit { visibility: hidden; }
 #menu:has(> [data-screen='drivers']:not([hidden])) { padding: 0; overflow: hidden; background: linear-gradient(100deg, rgb(20 12 24 / 0.82), rgb(20 12 24 / 0.35) 34%, transparent 52%), linear-gradient(transparent 52%, rgb(20 12 24 / 0.88) 86%); }
 #menu section[data-screen='drivers'] { --arcade: italic 900 1em/0.95 'Avenir Next Condensed', 'Roboto Condensed', 'Arial Narrow', Impact, sans-serif; --edge: clamp(24px, 4.5vw, 72px); position: absolute; inset: 0; width: auto; margin: 0; display: block; }
 #menu [data-screen='drivers'] h2 { position: absolute; left: var(--edge); top: 5vh; font: var(--arcade); font-size: clamp(30px, 6.4vh, 58px); text-transform: uppercase; color: #ffd84a; text-shadow: 0 2px 0 #e0531f, 0 4px 0 #a3222a, 0 6px 0 #3a0f24, 0 10px 18px rgb(0 0 0 / 0.5); }
-#card { position: absolute; left: var(--edge); top: 31vh; width: min(36vw, 480px); }
+#card { position: absolute; left: var(--edge); top: 16vh; width: min(36vw, 480px); }
 #card b { display: block; width: max-content; font: var(--arcade); font-size: min(clamp(54px, 15vh, 132px), 8.4vw); text-transform: uppercase; color: #fff; -webkit-text-stroke: 0.09em var(--own); paint-order: stroke fill; filter: drop-shadow(0 5px 0 rgb(20 12 24 / 0.9)); animation: slam 0.28s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
 #menu #card p { margin: 14px 0 0; padding-left: 14px; border-left: 5px solid var(--own); font-size: clamp(15px, 2.4vh, 21px); font-weight: 600; line-height: 1.35; text-shadow: 0 1px 6px #140c18; animation: slide 0.3s 0.06s ease-out both; }
+#menu #card #special { margin-top: 10px; }
+#special strong { display: block; width: max-content; margin-bottom: 3px; padding: 2px 8px 3px; background: #ffd84a; color: #2a0f1c; font: var(--arcade); font-size: clamp(14px, 2.5vh, 22px); text-transform: uppercase; text-shadow: none; }
+#rated { display: grid; gap: clamp(3px, 0.8vh, 7px); width: min(100%, 330px); margin: 1.8vh 0 0; padding: 0; list-style: none; animation: slide 0.3s 0.12s ease-out both; }
+#rated li { display: grid; grid-template-columns: 5.4em repeat(5, 1fr); gap: 4px; align-items: center; font: var(--arcade); font-size: clamp(13px, 2.2vh, 19px); text-transform: uppercase; color: #fff6e2; text-shadow: 0 1px 5px #140c18; }
+#rated i { height: 0.72em; border: 1px solid rgb(255 246 226 / 0.55); background: rgb(20 12 24 / 0.6); transform: skewX(-14deg); }
+#rated i.on { background: #fff6e2; border-color: #fff6e2; }
+#rated .best i.on { background: #ffd84a; border-color: #ffd84a; }
+#rated .worst i.on { background: #ff6a4a; border-color: #ff6a4a; }
+#rated em { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @keyframes slam { from { transform: translateX(-40px) scale(1.5) skewX(-14deg); opacity: 0; } }
 @keyframes slide { from { transform: translateX(-28px); opacity: 0; } }
 #cast { position: absolute; left: var(--edge); right: calc(var(--edge) + 270px); bottom: 5.5vh; height: min(23vh, 18vw); max-width: 880px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
@@ -204,11 +213,16 @@ body:not([data-mode='race']) #pad-fruit { visibility: hidden; }
 .ready :is(#card, #menu [data-screen='drivers'] h2) { visibility: hidden; }
 @media (max-height: 480px) {
   #menu section[data-screen='drivers'] { --edge: max(20px, env(safe-area-inset-left)); }
-  #card { top: 24vh; }
+  #card { top: 17vh; width: min(41vw, 380px); }
+  #card b { font-size: clamp(38px, 13vh, 54px); }
+  #menu #card #about { display: none; }
+  #menu #card #special { font-size: 13px; line-height: 1.25; margin-top: 5px; padding-left: 9px; }
+  #rated { width: 210px; margin-top: 6px; gap: 2px; }
   #cast span { padding: 1px 4px 2px; }
   #cast { gap: 9px; bottom: 16px; height: 27vh; right: calc(var(--edge) + 190px); }
   #menu [data-screen='drivers'] > button { width: 164px; height: 50px; min-height: 0; bottom: 16px; }
   #menu [data-screen='drivers'] > button:first-of-type { bottom: 76px; height: 44px; margin: 0; }
   #menu #card p { margin-top: 8px; }
 }
-@media (prefers-reduced-motion: reduce) { #card :is(b, p), #ready, #go, #menu #cast button { animation: none; } #menu #cast button[aria-checked='true'] { box-shadow: 0 0 0 4px #fff6e2; } }
+@media (max-height: 340px) { #card { top: 15vh; } #rated { margin-top: 3px; gap: 1px; } }
+@media (prefers-reduced-motion: reduce) { #card :is(b, p, ul), #ready, #go, #menu #cast button { animation: none; } #menu #cast button[aria-checked='true'] { box-shadow: 0 0 0 4px #fff6e2; } }

@@ -20,6 +20,7 @@ import { levels, type Level } from './rivals'
 import { Laps } from './laps'
 import { daylight, look } from './look'
 import { scenery } from './scenery'
+import { labels, ratings } from './skills'
 import { sound } from './sound'
 import { city, courses, ruin } from './courses'
 import { course, length, point, samples, surfaceAt, trackKey } from './track'
@@ -37,9 +38,7 @@ const dt = 1 / 120
 // Records belong to a track. The first track keeps the names it always had.
 const own = course.id === 'bayon' ? 'remork.' : `remork.${course.id}.`
 const lobbyView = course.lobby
-const bestKey = own + 'best',
-  ghostKey = own + 'ghost',
-  muteKey = 'remork.muted',
+const muteKey = 'remork.muted',
   musicKey = 'remork.music',
   levelKey = 'remork.level',
   placesKey = own + 'places' // best finish on each level
@@ -99,17 +98,27 @@ let best: number | null = null,
   places: Partial<Record<Level, number>> = {},
   who = 0 // the driver
 try {
-  best = Number(localStorage.getItem(bestKey)) || null
   muted = localStorage.getItem(muteKey) === 'true'
   tuneful = localStorage.getItem(musicKey) !== 'false'
   const l = JSON.parse(localStorage.getItem(levelKey) ?? 'null')
   if (l in levels) level = l
   who = max(0, cast.findIndex((d) => d.name === JSON.parse(localStorage.getItem(driverKey) ?? 'null')))
   for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(placesKey) ?? '{}'))) if (k in levels && Number(v) >= 1 && Number(v) <= 6) places[k as Level] = Number(v)
-  ghost = unpack(JSON.parse(localStorage.getItem(ghostKey) ?? 'null'))
 } catch {
   // Nothing saved, or no storage: start fresh.
 }
+// Drivers handle differently, so each has a best lap and a ghost of their own.
+const bestKey = () => `${own}best.${cast[who].skill.id}`, ghostKey = () => `${own}ghost.${cast[who].skill.id}`
+function records() {
+  best = ghost = null
+  try {
+    best = Number(localStorage.getItem(bestKey())) || null
+    ghost = unpack(JSON.parse(localStorage.getItem(ghostKey()) ?? 'null'))
+  } catch {
+    // No storage, or something else in it: this driver starts fresh.
+  }
+}
+records()
 const audio = sound(muted, tuneful)
 const tape = new Tape()
 let haunted = true // show the ghost
@@ -128,8 +137,9 @@ let glee = 0 // seconds the passengers go on celebrating a hit
 
 let leaving = 0 // the pause between choosing a driver and the grid
 function begin(solo: boolean) {
-  const marks = race.solo ? race.me.laps.bestMarks : ghost && ghost.time === best ? ghost.marks : null
-  race = new Race(tuning, solo, level, solo ? best : null)
+  const { skill } = cast[who]
+  const marks = race.solo && race.me.skill === skill ? race.me.laps.bestMarks : ghost && ghost.time === best ? ghost.marks : null
+  race = new Race(tuning, solo, level, solo ? best : null, skill)
   race.me.color = cast[who].color
   clearTimeout(leaving)
   leaving = 0
@@ -241,7 +251,7 @@ function notes() {
   $('race-note').textContent = p ? `Best finish: ${ordinal(p)}` : `${lapsToRun} laps against 5 rivals`
   $('track-note').textContent = course.name
   $('level-note').textContent = levels[level].label
-  $('trial-note').textContent = best === null ? 'Alone on the track' : `Best lap ${clock(best)}`
+  $('trial-note').textContent = best === null ? 'Alone on the track' : `${cast[who].name}’s best ${clock(best)}`
   $('mute-note').textContent = audio.muted ? 'Off' : 'On'
   $('music-note').textContent = audio.music ? 'On' : 'Off'
 }
@@ -381,6 +391,20 @@ function pick(i: number, quietly = false) {
   })
   $('who').textContent = cast[i].name
   $('about').textContent = cast[i].about
+  const { special, does, rated } = cast[i].skill
+  $('special').replaceChildren(cell('strong', special), ' ' + does)
+  $('rated').replaceChildren(...ratings.map((r) => {
+    const li = cell('li', cell('span', labels[r]), ...Array.from({ length: 5 }, (_, k) => {
+      const pip = document.createElement('i')
+      pip.classList.toggle('on', k < rated[r])
+      return pip
+    }), cell('em', `${rated[r]} of 5`))
+    li.classList.toggle('best', rated[r] === 5)
+    li.classList.toggle('worst', rated[r] === min(...Object.values(rated)))
+    return li
+  }))
+  records()
+  notes()
   const card = $('card')
   card.style.setProperty('--own', tint(cast[i].color))
   for (const a of card.getAnimations({ subtree: true })) { a.cancel(); a.play() }
@@ -489,7 +513,7 @@ let dust = 0,
 function tick() {
   const { me } = race, { laps } = me
   const was = me.state, wasJack = was.jack, racing = me.finish === null
-  const input = auto ? autopilot(me.state, tuning) : read()
+  const input = auto ? autopilot(me.state, me.tuning) : read()
   const lap = race.tick(input, dt)
   const r = me.state
   if (auto && !race.solo && me.since > 5) race.toss(me)
@@ -520,13 +544,13 @@ function tick() {
     say(record ? `Best lap ${clock(lap)}` : `Lap ${clock(lap)}`, 2.4)
     if (record && !auto && !tuned) {
       best = lap
-      save(bestKey, best)
+      save(bestKey(), best)
     } else if (record) best = lap
     // Keep the fastest lap that was recorded from line to line.
     const run = tape.finish(lap, laps.lastMarks)
     if ((!ghost || lap < ghost.time) && unpack(pack(run))) {
       ghost = run
-      if (!auto && !tuned) save(ghostKey, pack(run))
+      if (!auto && !tuned) save(ghostKey(), pack(run))
     }
     audio.lap(record)
   }
@@ -853,7 +877,7 @@ async function start() {
         swing = facing(s)
       },
       /** Let the autopilot drive the race for a while, without drawing. */
-      skip(seconds: number) { for (let t = 0; t < seconds; t += dt) race.tick(autopilot(race.me.state, tuning), dt) },
+      skip(seconds: number) { for (let t = 0; t < seconds; t += dt) race.tick(autopilot(race.me.state, race.me.tuning), dt) },
     }
   pressed.length = 0
   if (auto) begin(query.get('auto') !== 'race')

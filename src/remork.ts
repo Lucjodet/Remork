@@ -75,7 +75,7 @@ export function step(r: Remork, input: Input, t: Tuning, dt: number) {
     const gone = r.spot.off * side > samples[r.spot.i].half + 0.4
     r.swerve = gone ? 0 : side * max(0, abs(r.swerve) - dt)
   }
-  const ground = surfaces[surfaceAt(r.spot)]
+  const under = surfaceAt(r.spot), ground = surfaces[under], drag = ground.drag * (under === 'grass' ? t.grass : 1)
   const towGround = surfaces[surfaceAt(r.towSpot)]
   // Keys are on or off, so ease the bars. They centre faster than they turn.
   const returning = input.steer === 0 || input.steer * r.steer < 0
@@ -107,7 +107,7 @@ export function step(r: Remork, input: Input, t: Tuning, dt: number) {
     const side = lerp(t.driftWide, t.driftTight, into) * ground.grip
     const turning = r.drift * min(side / speed, 1.9)
     const course = atan2(r.vx, r.vz) + turning * dt
-    speed += (push * 0.82 * (1 - (speed / top) ** 2) - input.brake * t.brake * 0.6 - 2.6 * into - ground.drag * speed) * dt
+    speed += (push * 0.82 * (1 - (speed / top) ** 2) - input.brake * t.brake * 0.6 - 2.6 * into - drag * speed) * dt
     speed = max(0, speed)
     r.vx = sin(course) * speed
     r.vz = cos(course) * speed
@@ -123,7 +123,7 @@ export function step(r: Remork, input: Input, t: Tuning, dt: number) {
     if (ahead > t.topSpeed && !r.boosting) a = min(a, -5)
     if (input.brake > 0) a = ahead > 0.5 ? -t.brake * input.brake * sqrt(ground.grip) : ahead > -5 ? -6 * input.brake : 0
     if (input.throttle === 0 && input.brake === 0 && !r.boosting) a = -clamp(ahead * 2, -1.6, 1.6)
-    a -= ground.drag * ahead
+    a -= drag * ahead
     r.vx += fx * a * dt
     r.vz += fz * a * dt
 

@@ -7,6 +7,7 @@ import { atan2, clamp, hypot, max, min, random } from './math'
 import { bump, idle, spawn, speedOf, step, type Input, type Remork } from './remork'
 import { drive, drivers, levels, mind, type Driver, type Level, type Mind } from './rivals'
 import { course, at, length, point, spacing } from './track'
+import { handling, stock, wild, type Skill } from './skills'
 import type { Tuning } from './tuning'
 
 export const lapsToRun = 3
@@ -27,6 +28,7 @@ export interface Racer {
   finish: number | null // race time
   driver: Driver | null // null for the player
   mind: Mind
+  skill: Skill | null // the player's; rivals have habits instead
   tuning: Tuning
   stuck: number
   hits: number
@@ -61,16 +63,17 @@ export class Race {
   private knock = -1
   private readonly level: (typeof levels)[Level]
 
-  constructor(private readonly tuning: Tuning, readonly solo: boolean, level: Level = 'fair', best: number | null = null) {
+  constructor(private readonly tuning: Tuning, readonly solo: boolean, level: Level = 'fair', best: number | null = null, skill: Skill | null = null) {
     this.level = levels[level]
     this.countdown = solo ? 0 : 3.6
     const make = (driver: Driver | null, slot: number): Racer => {
       const s = length - (solo ? 14 : 8 + slot * 3.9), state = put(s, solo ? 0 : slot % 2 ? -2.3 : 2.3)
-      const laps = new Laps(state.spot.s, driver ? null : best)
+      const laps = new Laps(state.spot.s, driver ? null : best), own = driver ? null : skill
+      state.meter = own?.tank ?? state.meter
       return {
         name: driver?.name ?? 'You', color: (driver ?? you).color, state, before: { ...state }, laps,
-        finish: null, driver, mind: mind(), tuning: driver ? { ...tuning } : tuning, stuck: 0, hits: 0,
-        fruit: driver ? 2 : 3, since: Infinity, side: 1, kind: 0, aim: null, shield: 0, patience: 9 + slot * 2.5, splats: 0,
+        finish: null, driver, mind: mind(), skill: own, tuning: driver || own ? { ...tuning } : tuning, stuck: 0, hits: 0,
+        fruit: driver ? 2 : stock(own), since: Infinity, side: 1, kind: 0, aim: null, shield: 0, patience: 9 + slot * 2.5, splats: 0,
         get distance() { return this.laps.distance },
       }
     }
@@ -122,7 +125,7 @@ export class Race {
       const was = r.since
       r.since += dt
       if (r.aim && was < windup && r.since >= windup) {
-        const wild = r.driver ? this.level.wild : 0.2, spread = () => (this.chance() + this.chance() - 1) * wild
+        const miss = r.driver ? this.level.wild : wild(r.skill), spread = () => (this.chance() + this.chance() - 1) * miss
         const f = launch(r, r.aim, r.side, r.kind, spread(), spread() * 1.5)
         this.fruits.push(f)
         tell('throw', r, r.aim, f)
@@ -151,7 +154,7 @@ export class Race {
       if (hit === 'ground' || hit.shield > 0) tell('ground', f.by, f.at, f)
       else {
         tell('hit', f.by, hit, f)
-        knock(hit.state, f.vx, f.vz, hit.driver ? 1.6 : 0.95)
+        knock(hit.state, f.vx, f.vz, hit.driver ? 1.6 : 0.95 * (hit.skill?.daze ?? 1))
         hit.shield = f.by === this.me ? mercy : respite
         hit.splats++
         if (f.by === this.me && this.me.finish === null) {
@@ -208,10 +211,19 @@ export class Race {
         r.tuning.boostSpeed = this.tuning.boostSpeed * min(1, pace)
         r.tuning.engine = this.tuning.engine * min(1.05, pace)
         input = this.time < who.react ? idle : drive(who, r, this.racers, r.mind, r.tuning, pace, this.time, dt)
-      } else input = drive(who, r, this.racers, r.mind, this.tuning, 0.8, this.time, dt)
+      } else input = drive(who, r, this.racers, r.mind, r.tuning, 0.8, this.time, dt)
       if (r.finish !== null) input = { ...input, boost: false, throttle: input.throttle * 0.7 }
     }
-    step(r.state, input, r.tuning, dt)
+    const { skill, state } = r, had = state.meter
+    if (skill) handling(this.tuning, skill, r.tuning)
+    step(state, input, r.tuning, dt)
+    if (skill) {
+      const more = state.meter - had
+      if (more > 0) state.meter = min(1, had + more * (skill.tips ?? 1))
+      else if (state.boosting && state.impact <= 2.5) state.meter = had + more * (skill.burn ?? 1)
+      // Someone who comes round sooner spends the time faster.
+      if (state.dazed > 0) state.dazed -= dt * (1 / (skill.daze ?? 1) - 1)
+    }
     // Rivals, and a player pushing against something, are put back on the road.
     if (r.driver || r.finish !== null || (!this.solo && input.throttle > 0.5)) {
       r.stuck = speedOf(r.state) < 1.2 ? r.stuck + dt : 0
