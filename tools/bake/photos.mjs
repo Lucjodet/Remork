@@ -10,7 +10,7 @@ import sharp from 'sharp'
 const root = fileURLToPath(new URL('../..', import.meta.url)), W = 800, H = 660, raw = mkdtempSync(tmpdir() + '/remork-photos-')
 // The middle of each head, its top and the chin, in pixels of the photograph.
 const print = false // give plain photographs the look of a comic; drawn ones have their own
-const heads = { rithy: [882, 410, 664], samnang: [768, 342, 603], kosal: [562, 107, 503], oddom: [637, 138, 508], visoth: [1045, 275, 500] }
+const heads = { kosal: [882, 410, 664], samnang: [768, 342, 603], rithy: [562, 107, 503], oddom: [637, 138, 508], visoth: [1045, 275, 500] }
 const names = Object.keys(heads), photo = (n) => `${root}photos/${n}.jpg`, mask = (n) => `${raw}/${n}.png`
 execFileSync('swift', [root + 'tools/bake/cutout.swift', ...names.flatMap((n) => [photo(n), mask(n)])], { stdio: 'inherit' })
 const tiles = await Promise.all(names.map(async (n, i) => {

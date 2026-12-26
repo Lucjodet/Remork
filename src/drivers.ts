@@ -30,7 +30,7 @@ export interface Look {
 }
 export const cast: Look[] = [
   {
-    name: 'Rithy', about: 'Thirty years on these roads, and never once in a hurry.', color: 0x0d5a30,
+    name: 'Kosal', about: 'Thirty years on these roads, and never once in a hurry.', color: 0x0d5a30,
     build: 'ace0', shirt: 0x7d6248, trousers: 0x25272c, shoes: 0x3a332d, hair: 0x4b4844, face: 0, tan: [1.08, 1.08, 1.08], moustache: 0.1, stubble: 0.3,
     livery: { body: 0x0b6b3c, roof: 0xd9a015, inside: 0x07402a, bike: 0xc48c0c, seat: 0x3a2417, line: 0xf0c23a, petal: 0xe8a81c },
     skill: { id: 'oldhand', rated: { speed: 3, pickup: 1, corners: 3, steady: 5, fruit: 3 }, special: 'Old hand', does: 'Recovers from crashes and fruit in half the time.', daze: 0.5 },
@@ -42,7 +42,7 @@ export const cast: Look[] = [
     skill: { id: 'favourite', rated: { speed: 3, pickup: 2, corners: 3, steady: 2, fruit: 5 }, special: 'Crowd favourite', does: 'Tips fill the boost half as fast again.', tips: 1.5 },
   },
   {
-    name: 'Kosal', about: 'Knows every short cut in town. Sadly, there are none here.', color: 0x6fb4e6,
+    name: 'Rithy', about: 'Knows every short cut in town. Sadly, there are none here.', color: 0x6fb4e6,
     build: 'ace1', shirt: 0x7fa9c9, trousers: 0x2b3444, shoes: 0x2a211b, hair: 0x141312, face: 2, tan: [1.12, 1.1, 1.08], moustache: 0.55, stubble: 0.55,
     livery: { body: 0x151517, roof: 0x4a4d50, inside: 0x6e4c08, bike: 0xd69a0c, seat: 0x2a2a2c, line: 0xf2b61e, petal: 0xd6780c },
     skill: { id: 'grass', rated: { speed: 2, pickup: 3, corners: 5, steady: 3, fruit: 2 }, special: 'Grass cutter', does: 'Grass hardly slows this remork.', grass: 0.3 },
