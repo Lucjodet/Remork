@@ -50,7 +50,7 @@ describe('ratings', () => {
   it('can be felt: top speed, pickup, corners and the carriage', () => {
     const fast = (s: Skill, seconds: number) => speedOf(run(alone(s), seconds, { throttle: 1 }))
     expect(fast(skill('Oddom'), 1)).toBeGreaterThan(fast(skill('Kosal'), 1) * 1.15)
-    expect(tuned(skill('Visoth')).topSpeed).toBeGreaterThan(tuned(skill('Dara')).topSpeed)
+    expect(tuned(skill('Visoth')).topSpeed).toBeGreaterThan(tuned(skill('Sophak')).topSpeed)
     const turned = (t: Tuning) => {
       const r = put(205)
       r.vx = Math.sin(r.heading) * 18; r.vz = Math.cos(r.heading) * 18
@@ -58,7 +58,7 @@ describe('ratings', () => {
       for (let i = 0; i < 0.6 / dt; i++) step(r, { ...idle, throttle: 1, steer: 1 }, t, dt)
       return abs(atan2(r.vx, r.vz) - from)
     }
-    expect(turned(tuned(skill('Dara')))).toBeGreaterThan(turned(tuned(skill('Visoth'))) * 1.08)
+    expect(turned(tuned(skill('Sophak')))).toBeGreaterThan(turned(tuned(skill('Visoth'))) * 1.08)
     const swing = (t: Tuning) => {
       const r = put(205)
       r.vx = Math.sin(r.heading) * 18; r.vz = Math.cos(r.heading) * 18
@@ -70,10 +70,10 @@ describe('ratings', () => {
   })
   it('set the basket and the aim', () => {
     expect(new Race({ ...defaults }, false, 'fair', null, skill('Sotheara')).me.fruit).toBe(5)
-    expect(new Race({ ...defaults }, false, 'fair', null, skill('Dara')).me.fruit).toBe(2)
+    expect(new Race({ ...defaults }, false, 'fair', null, skill('Sophak')).me.fruit).toBe(2)
     expect(stock(null)).toBe(3)
     expect(wild(skill('Sotheara'))).toBeLessThan(wild(null))
-    expect(wild(skill('Dara'))).toBeGreaterThan(wild(null))
+    expect(wild(skill('Sophak'))).toBeGreaterThan(wild(null))
   })
   it('leave the rivals as they were', () => {
     const race = new Race({ ...defaults }, false, 'fair', null, skill('Sotheara'))
@@ -95,14 +95,14 @@ describe('special skills', () => {
     const filled = (s: Skill | null) => { const race = alone(s), had = race.me.state.meter; return run(race, 2.5, { throttle: 1 }).meter - had }
     expect(filled(skill('Sotheara')) / filled({ ...skill('Sotheara'), tips: 1 })).toBeCloseTo(1.5, 2)
   })
-  it('Dara keeps more speed on grass, and only there', () => {
+  it('Sophak keeps more speed on grass, and only there', () => {
     const after = (off: number, grass: number) => {
       const r = put(205, off)
       r.vx = Math.sin(r.heading) * 16; r.vz = Math.cos(r.heading) * 16
       for (let i = 0; i < 0.5 / dt; i++) step(r, idle, { ...defaults, grass }, dt)
       return speedOf(r)
     }
-    expect(tuned(skill('Dara')).grass).toBeLessThan(0.5)
+    expect(tuned(skill('Sophak')).grass).toBeLessThan(0.5)
     const edge = 7.4 // past the paving
     expect(after(edge, 0.3)).toBeGreaterThan(after(edge, 1) + 0.8)
     expect(after(0, 0.3)).toBe(after(0, 1))

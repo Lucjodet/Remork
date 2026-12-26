@@ -47,7 +47,7 @@ export const cast: Look[] = [
     voice: { who: 1, pitch: 0.96 },
   },
   {
-    name: 'Dara', about: 'Knows every short cut in town. Sadly, there are none here.', color: 0x6fb4e6,
+    name: 'Sophak', about: 'Knows every short cut in town. Sadly, there are none here.', color: 0x6fb4e6,
     build: 'ace1', shirt: 0x7fa9c9, trousers: 0x2b3444, shoes: 0x2a211b, hair: 0x141312, face: 2, tan: [1.12, 1.1, 1.08], moustache: 0.55, stubble: 0.55,
     livery: { body: 0x151517, roof: 0x4a4d50, inside: 0x6e4c08, bike: 0xd69a0c, seat: 0x2a2a2c, line: 0xf2b61e, petal: 0xd6780c },
     skill: { id: 'grass', rated: { speed: 2, pickup: 3, corners: 5, steady: 3, fruit: 2 }, special: 'Grass cutter', does: 'Grass hardly slows this remork.', grass: 0.3 },
