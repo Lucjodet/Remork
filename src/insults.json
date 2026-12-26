@@ -1,0 +1,10 @@
+[
+  { "km": "យឺតដូចអណ្តើក!", "spoken": "យឺត ដូច អណ្តើក", "en": "Slow as a turtle!", "when": "pass" },
+  { "km": "ជីតាខ្ញុំជិះលឿនជាង!", "spoken": "ជីតា ខ្ញុំ ជិះ លឿន ជាង", "en": "My grandpa rides faster!", "when": "pass" },
+  { "km": "ជៀសផ្លូវ!", "spoken": "ជៀស ផ្លូវ", "en": "Out of the way!", "when": "pass" },
+  { "km": "មើលផ្លូវផង!", "spoken": "មើល ផ្លូវ ផង", "en": "Watch the road!", "when": "bump" },
+  { "km": "ភ្នែកនៅឯណា?", "spoken": "ភ្នែក នៅ ឯណា", "en": "Where are your eyes?", "when": "bump" },
+  { "km": "រៀនបើកបរសិនទៅ!", "spoken": "រៀន បើកបរ សិន ទៅ", "en": "Learn to drive first!", "when": "bump" },
+  { "km": "ឆ្កួតមែន?", "spoken": "ឆ្កួត មែន", "en": "Are you crazy?", "when": "fruit" },
+  { "km": "ឡប់ហើយ!", "spoken": "ឡប់ ហើយ", "en": "You’ve lost it!", "when": "fruit" }
+]

@@ -4,6 +4,7 @@ import { bends, hi, line, lo } from './line'
 import { abs, atan2, clamp, hypot, max, min, sign, sin, sqrt, wrap } from './math'
 import { speedOf, type Input, type Remork } from './remork'
 import { at, count, point, samples, spacing, surfaces } from './track'
+import type { Voice } from './drivers'
 import type { Tuning } from './tuning'
 
 export interface Driver {
@@ -17,13 +18,14 @@ export interface Driver {
   guard: number // 0..1, how much the driver covers someone behind
   wander: number // metres of drift from the ideal line
   slides: boolean // drifts through tight corners
+  voice?: Voice
 }
 export const drivers: Driver[] = [
-  { name: 'Piseth', color: 0x1c8a5a, corner: 0.98, pace: 1.0, react: 0.12, boost: 0.55, guard: 0, wander: 0.2, slides: false },
-  { name: 'Sokha', color: 0x2468c4, corner: 0.95, pace: 1.0, react: 0.3, boost: 0.3, guard: 0.1, wander: 0.5, slides: true },
-  { name: 'Bopha', color: 0xc23a86, corner: 0.94, pace: 0.995, react: 0.2, boost: 0.8, guard: 0.1, wander: 0.3, slides: false },
-  { name: 'Vuthy', color: 0xe0a51c, corner: 0.86, pace: 1.02, react: 0.05, boost: 0.4, guard: 1, wander: 0.6, slides: false },
-  { name: 'Chantha', color: 0x22a3a8, corner: 0.8, pace: 0.985, react: 0.5, boost: 0.95, guard: 0, wander: 1, slides: false },
+  { name: 'Piseth', color: 0x1c8a5a, corner: 0.98, pace: 1.0, react: 0.12, boost: 0.55, guard: 0, wander: 0.2, slides: false, voice: { who: 1, pitch: 1.04 } },
+  { name: 'Sokha', color: 0x2468c4, corner: 0.95, pace: 1.0, react: 0.3, boost: 0.3, guard: 0.1, wander: 0.5, slides: true, voice: { who: 2, pitch: 1.07 } },
+  { name: 'Bopha', color: 0xc23a86, corner: 0.94, pace: 0.995, react: 0.2, boost: 0.8, guard: 0.1, wander: 0.3, slides: false, voice: { who: 4, pitch: 1 } },
+  { name: 'Vuthy', color: 0xe0a51c, corner: 0.86, pace: 1.02, react: 0.05, boost: 0.4, guard: 1, wander: 0.6, slides: false, voice: { who: 0, pitch: 1.02 } },
+  { name: 'Chantha', color: 0x22a3a8, corner: 0.8, pace: 0.985, react: 0.5, boost: 0.95, guard: 0, wander: 1, slides: false, voice: { who: 3, pitch: 1 } },
 ]
 /** `throws` is how often rivals throw fruit and `wild` how far they miss by, in metres. */
 export const levels = {
