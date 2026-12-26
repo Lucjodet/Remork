@@ -43,12 +43,12 @@ export const cast: Look[] = [
     livery: { body: 0x151517, roof: 0x4a4d50, inside: 0x6e4c08, bike: 0xd69a0c, seat: 0x2a2a2c, line: 0xf2b61e, petal: 0xd6780c },
   },
   {
-    name: 'Veasna', about: 'New to the job, and already late for the next fare.', color: 0xffcf33,
+    name: 'Oddom', about: 'New to the job, and already late for the next fare.', color: 0xffcf33,
     build: 'ace1', shirt: 0x8a6536, cuffs: 'plaid', trousers: 0x3a3d42, shoes: 0x4a3524, hair: 0x100f0f, face: 3, tan: [1.05, 1.04, 1.03], moustache: 1, stubble: 1,
     livery: { body: 0xdf9a06, roof: 0x17181a, inside: 0x5e1410, bike: 0x17181a, seat: 0x8f1a14, line: 0x17181a, petal: 0xa81c14 },
   },
   {
-    name: 'Sopheak', about: 'Sells handbags on Mondays. Wins races the other six days.', color: 0xb06ad0,
+    name: 'Visoth', about: 'Sells handbags on Mondays. Wins races the other six days.', color: 0xb06ad0,
     build: 'ace1', shirt: 0xa9c8da, trousers: 0x5c4632, stripes: true, shoes: 0xa8743a, hair: 0x211f1d, face: 0, tan: [0.98, 0.95, 0.92], moustache: 0.1, stubble: 0.55,
     livery: { body: 0x17161a, roof: 0x4c1c62, inside: 0x3a1348, bike: 0x4c1c62, seat: 0x541a3c, line: 0xf0c23a, petal: 0x9a48c0 },
   },

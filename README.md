@@ -40,7 +40,7 @@ Drifting fills the tip meter quickly and clean driving fills it slowly. Hitting 
 
 ## Drivers
 
-**Race** and **Time trial** first ask who drives: Rithy, Samnang, Kosal, Veasna or Sopheak. Left and right choose, Enter starts; with a mouse or a thumb, a second tap on the same portrait starts too. The game remembers the choice. The five are invented people, and they all drive the same.
+**Race** and **Time trial** first ask who drives: Rithy, Samnang, Kosal, Oddom or Visoth. Left and right choose, Enter starts; with a mouse or a thumb, a second tap on the same portrait starts too. The game remembers the choice. The five are invented people, and they all drive the same.
 
 `src/drivers.ts` holds their clothes, hair, faces and the colours of their remorks. `src/people.ts` dresses them and `src/vehicle.ts` repaints the remork, so a new driver needs no new model. After changing one, run `npm run bake:portraits` to retake the portraits on their tiles (`src/assets/drivers.webp`).
 
