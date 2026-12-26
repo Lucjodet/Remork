@@ -44,6 +44,8 @@ Drifting fills the tip meter quickly and clean driving fills it slowly. Hitting 
 
 `src/drivers.ts` holds their clothes, hair, faces and the colours of their remorks. `src/people.ts` dresses them and `src/vehicle.ts` repaints the remork, so a new driver needs no new model. After changing one, run `npm run bake:portraits` to retake the portraits on their tiles (`src/assets/drivers.webp`).
 
+`npm run preview:photos` (Mac only) makes portraits from photographs in `photos/`, named after the drivers. They show only in `npm run dev`: the folder is not in Git and the built game leaves them out. Publishing photographs of people needs a licence and their consent.
+
 ## Phones
 
 Phones and tablets draw a lighter picture: fewer pixels, a smaller shadow map, nearer changes to simple trees, less grass, plain stone blocks, textures at half size and the rivals' simpler remork for the player. `src/device.ts` holds all of these numbers. If frames still come too slowly, the game lowers its sharpness in steps, and takes the last step back if it did not help. The busiest places draw 400,000 to 500,000 triangles, against 1.2 to 1.5 million on a computer.

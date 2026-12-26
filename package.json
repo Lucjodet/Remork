@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "bake": "node tools/bake/run.mjs",
     "bake:portraits": "node tools/bake/portraits.mjs",
+    "preview:photos": "node tools/bake/photos.mjs",
     "bake:music": "node tools/bake/music.mjs",
     "compare": "node tools/bake/compare.mjs",
     "test": "vitest run --dir test"
