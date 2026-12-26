@@ -4,9 +4,10 @@
 import * as T from 'three'
 import { light } from './device'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { abs, clamp, cos, damp, min, PI, sin } from './math'
+import { abs, clamp, cos, damp, max, min, PI, sin } from './math'
 import { hitchBack, tongue } from './remork'
-import { clothed, person, places, throwing, type People } from './people'
+import { cast, type Livery, type Look } from './drivers'
+import { clothed, dress, person, places, throwing, type People } from './people'
 import { contact, settle, surface } from './surface'
 import { Part, plain, wheel, type Finishes, type V } from './workshop'
 
@@ -15,15 +16,15 @@ const gold = 0xc08a2c, cream = 0xd8cba8, black = 0x171615, steel = 0xc4c4be, iro
 const wheelR = 0.29, hitchY = 0.98, floorY = 0.47
 export const cartR = 0.345
 
+const css = (color: number) => '#' + color.toString(16).padStart(6, '0')
 /** The signwriting: lotus scrollwork for the tail, and the number plate below it. */
-function painted() {
-  const c = document.createElement('canvas')
+function painted(c: HTMLCanvasElement, { body, line, petal: heart }: Livery) {
   c.width = 1024
   c.height = 512
-  const x = c.getContext('2d')!
-  x.fillStyle = '#8c1c16'
+  const x = c.getContext('2d')!, ink = css(line)
+  x.fillStyle = css(body)
   x.fillRect(0, 0, 1024, 384)
-  x.strokeStyle = x.fillStyle = '#e2ad47'
+  x.strokeStyle = x.fillStyle = ink
   x.lineWidth = 9
   x.strokeRect(20, 20, 984, 344)
   x.lineWidth = 3
@@ -42,10 +43,10 @@ function painted() {
     x.restore()
   }
   for (const [k, l, w] of [[-3, 92, 24], [3, 92, 24], [-2, 118, 30], [2, 118, 30], [-1, 138, 34], [1, 138, 34], [0, 150, 36]]) {
-    x.fillStyle = Math.abs(k) % 2 ? '#c8402c' : '#e2ad47'
+    x.fillStyle = Math.abs(k) % 2 ? css(heart) : ink
     petal(512, 238, k * 0.36, l, w, true)
   }
-  x.fillStyle = '#e2ad47'
+  x.fillStyle = ink
   for (const s of [-1, 1]) for (let k = 0; k < 4; k++) {
     // Vines that curl and shrink towards the edges.
     const px = 512 + s * (135 + k * 88), r = 44 - k * 5, up = k % 2 ? 1 : -1
@@ -60,7 +61,7 @@ function painted() {
   }
   x.font = '600 52px "Khmer Sangam MN", "Khmer MN", "Leelawadee UI", "Noto Sans Khmer", sans-serif'
   x.textAlign = 'center'
-  x.fillStyle = '#f4dfae'
+  x.fillStyle = ink
   x.fillText('សៀមរាប', 512, 318) // Siem Reap
   // An invented number
   x.fillStyle = '#dedbd0'
@@ -72,10 +73,21 @@ function painted() {
   x.fillText('សៀមរាប', 160, 428)
   x.font = '700 56px "DIN Condensed", "Arial Narrow", sans-serif'
   x.fillText('1AB-0726', 160, 490)
-  const t = new T.CanvasTexture(c)
-  t.colorSpace = T.SRGBColorSpace
-  t.anisotropy = 8
-  return t
+}
+/** Repaint a remork: the parts built in these colours take the driver's own. */
+const slots = new Map<number, keyof Livery>([[red, 'body'], [canvas, 'roof'], [deep, 'inside'], [bikeBlue, 'bike'], [seat, 'seat'], [gold, 'line']])
+function repaint(root: T.Object3D, livery: Livery) {
+  const old = [...slots].map(([color, slot]) => [new Float32Array(new T.Color(color).toArray()), new T.Color(livery[slot]).toArray()] as const)
+  root.traverse((o) => {
+    const g = (o as T.Mesh).geometry, a = g?.attributes.sort && (g.attributes.color as T.BufferAttribute)
+    if (!a) return
+    const was: Float32Array = g.userData.was ??= (a.array as Float32Array).slice(), to = a.array as Float32Array
+    for (let i = 0; i < was.length; i += 3) for (const [from, now] of old) if (was[i] === from[0] && was[i + 1] === from[1] && was[i + 2] === from[2]) {
+      to.set(now, i)
+      break
+    }
+    a.needsUpdate = true
+  })
 }
 
 function motorbike(roll: T.Object3D, kit: Finishes) {
@@ -362,10 +374,48 @@ export function helmet(parent: T.Object3D, skin: T.Material, shell: number, rest
     p.sheet(26, 3, (u, v) => at((v - 0.5) * 0.3 * (u < 0.5 ? 1 : 1) + PI, 0.15 + u * 1.45, 1.006), cream)
     p.sheet(26, 2, (u, v) => at((v - 0.5) * 0.12 + PI, 0.15 + u * 1.45, 1.01), red)
   }
-  const group = p.build(skin), g = (group.children[0] as T.Mesh).geometry, q = g.attributes.position, rest = new Float32Array(q.count * 4)
+  return resting(p.build(skin), rest0)
+}
+/** Tell something a rider wears where it sits on the vehicle. */
+function resting(group: T.Group, rest0: V) {
+  const g = (group.children[0] as T.Mesh).geometry, q = g.attributes.position, rest = new Float32Array(q.count * 4)
   for (let i = 0; i < q.count; i++) rest.set([q.getX(i) + rest0[0], q.getY(i) + rest0[1], q.getZ(i) + rest0[2], 1], i * 4)
   g.setAttribute('rest', new T.BufferAttribute(rest, 4))
   return group
+}
+
+/** A cotton cap with a curved peak, around the same head. */
+function cap(parent: T.Object3D, skin: T.Material, color: number, rest0: V) {
+  const p = new Part(parent), few = plain.on, W = 0.098, L = 0.119, base = 0.046, zc = -0.012
+  const at = (a: number, t: number, grow = 1): V => {
+    // Six panels, a little flat on top and higher at the front.
+    const r = sin(t) ** 0.82 * grow, tall = 0.088 + 0.012 * max(cos(a), 0)
+    return [sin(a) * r * W, base - 0.012 * max(-cos(a), 0) * sin(t) + cos(t) ** 0.8 * tall * grow, zc + cos(a) * r * L]
+  }
+  p.sheet(few ? 14 : 48, few ? 5 : 16, (u, v) => at(u * PI * 2, 0.001 + v * (PI / 2 - 0.001)), color, 'cloth')
+  p.sheet(few ? 12 : 40, 2, (u, v) => { const [x, y, z] = at(u * PI * 2, PI / 2, 1.004 - 0.05 * v); return [x, y + 0.012 * v, z] }, 0x2a241e, 'cloth')
+  const peak = (u: number, v: number, drop = 0): V => {
+    const a = (2 * u - 1) * 0.98, [x, y, z] = at(a, PI / 2, 0.99), out = v * 0.072 * (1 - (2 * u - 1) ** 4)
+    return [x * (1 + 0.1 * v * (1 - (2 * u - 1) ** 2)), y + 0.004 - 0.2 * out - 0.022 * (2 * u - 1) ** 2 * v - drop, z + out]
+  }
+  p.sheet(few ? 8 : 26, few ? 2 : 7, peak, color, 'cloth')
+  p.sheet(few ? 8 : 26, few ? 1 : 4, (u, v) => peak(u, v, 0.004), 0x4a4034, 'cloth')
+  p.tube(Array.from({ length: 13 }, (_, i) => peak(i / 12, 1, 0.002)), 0.0028, color, 'cloth', few ? 12 : 36, 5)
+  if (!few) {
+    for (let i = 0; i < 6; i++) p.tube(Array.from({ length: 9 }, (_, k) => at((i / 6) * PI * 2, 0.02 + (k / 8) * (PI / 2 - 0.02), 1.002)), 0.0013, 0x6b5b45, 'cloth', 20, 4)
+    p.add(new T.SphereGeometry(0.0075, 10, 6).scale(1, 0.6, 1), color, 'cloth', at(0, 0.001))
+  }
+  return resting(p.build(skin), rest0)
+}
+/** A watch on a dark strap, for a forearm that runs from the origin to `wrist`. */
+function watch(parent: T.Object3D, skin: T.Material, wrist: T.Vector3, rest0: V) {
+  const p = new Part(parent), way = wrist.clone().normalize(), turn = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), way), at = way.clone().multiplyScalar(wrist.length() - 0.022)
+  const band = new T.TorusGeometry(0.0272, 0.0052, plain.on ? 4 : 8, plain.on ? 10 : 28).scale(1, 1, 1.9).applyQuaternion(turn)
+  p.add(band, 0x14181a, 'rubber', at.toArray())
+  const up = new T.Vector3(0, 1, 0).addScaledVector(way, -way.y).normalize(), face = new T.CylinderGeometry(0.0175, 0.0185, 0.009, plain.on ? 8 : 24)
+  face.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), up))
+  p.add(face, 0x23464a, 'chrome', at.clone().addScaledVector(up, 0.031).toArray())
+  return resting(p.build(skin), rest0)
 }
 
 /** Carry a driver's wrist round with the handlebars. */
@@ -422,7 +472,13 @@ export function vehicle(look?: { people: People; shine: T.Texture }) {
   const skin = look && surface(look.shine), kit = (skin ?? pale) as T.Material
   // Phones get the rivals' simpler build, in the player's own colours.
   Object.assign(plain, { on: light, dyed: false })
-  const frame = chassis(kit, look ? surface(look.shine, painted()) : null, !!look), { root, roll, body } = frame
+  const board = look && document.createElement('canvas'), sign = board && new T.CanvasTexture(board)
+  if (sign) {
+    painted(board, cast[0].livery)
+    sign.colorSpace = T.SRGBColorSpace
+    sign.anisotropy = 8
+  }
+  const frame = chassis(kit, look ? surface(look.shine, sign!) : null, !!look), { root, roll, body } = frame
   if (!look) {
     // Lay down depth first, so the ghost shows only its nearest surfaces.
     const depth = new T.MeshBasicMaterial({ colorWrite: false }), meshes: T.Mesh[] = []
@@ -437,19 +493,36 @@ export function vehicle(look?: { people: People; shine: T.Texture }) {
   }
   const wear = look && clothed(look.people.faces, look.shine), behind = -hitchBack - tongue
   const seated = look ? [person(look.people, 'rider0', seats[0], behind, wear!, light ? 1 : 0), person(look.people, 'rider1', seats[1], behind, wear!, light ? 1 : 0)] : []
-  const driver = look && person(look.people, 'driver', saddle, 0, wear!, light ? 1 : 0)
-  if (driver) {
+  // Both builds of driver are there; whoever is chosen gets one of them.
+  const own = look && clothed(look.people.faces, look.shine), aces = look ? { ace0: person(look.people, 'ace0', saddle, 0, own!, light ? 1 : 0), ace1: person(look.people, 'ace1', saddle, 0, own!, light ? 1 : 0) } : null
+  let driver = aces?.ace0, hat: T.Object3D | undefined, timepiece: T.Object3D | undefined
+  if (aces) {
     body.add(...seated.map((r) => r.root))
-    roll.add(driver.root)
+    roll.add(aces.ace0.root, aces.ace1.root)
+    const { head, root: sits, arms } = aces.ace0, capped = cast.find((d) => d.cap)!
+    hat = cap(head, skin!, capped.cap!, head.position.clone().add(sits.position).toArray())
+    const fore = arms[1].pieces[1]
+    timepiece = watch(fore, skin!, arms[1].wrist.clone().sub(fore.position), fore.position.clone().add(sits.position).toArray())
   }
-  if (driver) helmet(driver.head, skin!, 0x1b1b1d, driver.head.position.clone().add(driver.root.position).toArray())
   Object.assign(plain, { on: false, dyed: true })
   const spot = new T.Vector3(), up = new T.Vector3()
 
   const m = motion()
-  let cheer = 0, hold = 0, glance = 0
+  let cheer = 0, hold = 0, glance = 0, salute = 0
   return {
     root,
+    /** Put this driver in the saddle and their colours on the remork. */
+    choose(who: Look) {
+      if (!aces || !sign) return
+      driver = aces[who.build]
+      for (const a of Object.values(aces)) a.root.visible = a === driver
+      hat!.visible = !!who.cap
+      timepiece!.visible = !!who.watch
+      dress(driver, own!, who)
+      repaint(root, who.livery)
+      painted(board!, who.livery)
+      sign.needsUpdate = true
+    },
     /** Ghost only: how visible it is. */
     fade(v: number) {
       pale.opacity = v
@@ -494,7 +567,13 @@ export function vehicle(look?: { people: People; shine: T.Texture }) {
       })
       driver.root.rotation.set(0.05 + 0.1 * hold, 0, -roll.rotation.z * 0.35)
       driver.head.rotation.set(-0.08 * hold, view.steer * 0.3 + glance * 0.4, -roll.rotation.z * 0.4)
-      for (const arm of driver.arms) arm.reach(steered(arm.wrist, view.steer, driver.root))
+      // A raised fist when chosen; otherwise both hands stay on the bars.
+      salute += ((view.salute ? 1 : 0) - salute) * damp(9, dt)
+      driver.arms.forEach((arm, k) => {
+        const to = steered(arm.wrist, view.steer, driver!.root)
+        if (k && salute > 0.002) to.lerp(up.set(0.33, 0.86 + 0.03 * sin(clock * 14), 0.16 + 0.35 * salute * (1 - salute)), salute)
+        arm.reach(to)
+      })
     },
   }
 }
@@ -507,6 +586,8 @@ export interface Pose {
   lean: number
   ahead: number
   rough: number
+  /** The driver raises a fist. */
+  salute?: boolean
   /** 0 to 1: how much there is to cheer about. */
   thrill?: number
   /** Seconds since a throw began, and by whom: 1 for the left seat. */

@@ -290,6 +290,13 @@ export function mix(ctx: BaseAudioContext) {
       note('triangle', 196, at, 0.12, 0.3, out, 130)
       roneat(784, at + 0.05, 0.13)
     },
+    /** Moving along the row of drivers, and settling on one. */
+    pick(sure: boolean) {
+      const at = ctx.currentTime + 0.01
+      if (!sure) return roneat(784, at, 0.16)
+      bell(330, at, 0.2)
+      ;[0, 2, 4, 7].forEach((s, i) => { for (const d of [0, 0.03]) roneat(523 * 2 ** (s / 7) * (d ? 2 : 1), at + i * 0.075 + d, 0.18) })
+    },
     boost() {
       const at = ctx.currentTime + 0.01
       for (let k = 0; k < 3; k++) note('sine', 1760 * (1 + 0.26 * k), at + k * 0.045, 0.32, 0.07, out)
@@ -339,6 +346,7 @@ export function sound(muted: boolean, tuneful = true) {
     toss: (near: number) => { if (ctx?.state === 'running' && near > 0.02) live!.toss(near) },
     splat: (near: number) => { if (ctx?.state === 'running' && near > 0.02) live!.splat(near) },
     restock: () => { if (ctx?.state === 'running') live!.restock() },
+    pick: (sure: boolean) => { if (ctx?.state === 'running') live!.pick(sure) },
     boost: () => { if (ctx?.state === 'running') live!.boost() },
   }
 }
