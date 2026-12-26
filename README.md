@@ -1,6 +1,6 @@
 # Remork
 
-**[Play it in the browser](https://lucjodet.github.io/Remork/)** (computer, tablet or phone; about 22 MB to load)
+**[Play it in the browser](https://lucjodet.github.io/Remork/)** (computer, tablet or phone; about 23 MB to load)
 
 A tuk-tuk racing game in the temples of Angkor, built up to the second track of phase 4 in the [game plan](TukTuk-racing-plan.md): three-lap races against five rivals at three levels, and a time trial against the ghost of your best lap, on three tracks. In a race, your passengers throw fruit at the rivals, and theirs throw back.
 
@@ -38,6 +38,12 @@ On a phone or tablet, slide your left thumb to steer; the remork accelerates by 
 
 Drifting fills the tip meter quickly and clean driving fills it slowly. Hitting things, other remorks included, and jackknifing drain it. Menus work with the arrows and Enter, a gamepad or a mouse. The best lap and its ghost are saved in the browser, only on the default handling and never from the autopilot. The same goes for your best finish at each level. Each track keeps its own records. Choosing another track reloads the page, because only one track's scenery is loaded at a time.
 
+## Drivers
+
+**Race** and **Time trial** first ask who drives: Rithy, Samnang, Kosal, Veasna or Sopheak. Left and right choose, Enter starts; with a mouse or a thumb, a second tap on the same portrait starts too. The game remembers the choice. The five are invented people, and they all drive the same.
+
+`src/drivers.ts` holds their clothes, hair, faces and the colours of their remorks. `src/people.ts` dresses them and `src/vehicle.ts` repaints the remork, so a new driver needs no new model. After changing one, run `npm run bake:portraits` to retake the portraits on their tiles (`src/assets/drivers.webp`).
+
 ## Phones
 
 Phones and tablets draw a lighter picture: fewer pixels, a smaller shadow map, nearer changes to simple trees, less grass, plain stone blocks, textures at half size and the rivals' simpler remork for the player. `src/device.ts` holds all of these numbers. If frames still come too slowly, the game lowers its sharpness in steps, and takes the last step back if it did not help. The busiest places draw 400,000 to 500,000 triangles, against 1.2 to 1.5 million on a computer.
@@ -67,7 +73,7 @@ The five rivals drive the same physics as you, through the same controls. `src/r
 | `roots.glb` | Four great trees with their roots, at two distances | 3,600 to 19,000, and 800 to 4,000 | 0.4 MB |
 | `vista.webp` | Bayon from afar, for the end of the avenue | | 0.03 MB |
 | `trees.glb` | Five trees at three distances | about 26,000 → 7,000, 800 and 2 each | 1.6 MB |
-| `riders.glb` | A driver and two passengers with bending arms, at two distances and a shadow shape, and seven faces | about 17,000, 5,000 and 800 each | 1.0 MB |
+| `riders.glb` | The rivals' driver, two bodies for the player's five drivers and two passengers, with bending arms, at two distances and a shadow shape, and seven faces | about 17,000, 5,000 and 800 each | 1.4 MB |
 | `crowd.glb` | Three stalls with sellers, six spectators, the band's players | see the bake log | 1.4 MB |
 | `sky.jpg`, `leaves.webp` | Bayon's sky and undergrowth | | 0.5 MB |
 | `boxing.m4a`, `band.m4a` | Race music and the roadside band | | 1.2 MB |
@@ -101,6 +107,7 @@ Both recordings were uploaded as CC0 (public domain): [Kun Khmer fight music](ht
 | `src/race.ts`, `src/rivals.ts`, `src/line.ts` | Start, positions, finish and tips; how rivals drive; the racing line |
 | `src/laps.ts`, `src/ghost.ts`, `src/autopilot.ts` | Timing and splits; recording and replaying the best lap; a simple driver |
 | `src/fruit.ts`, `src/orchard.ts` | Who gets fruit thrown at them, how it flies and what it does; how it looks |
+| `src/drivers.ts` | The five drivers to choose from: names, clothes and paint |
 | `src/people.ts` | The riders: skin, cloth and straw, bending arms, throwing |
 | `src/vehicle.ts`, `src/workshop.ts` | The remork; the kit that builds its parts |
 | `src/surface.ts` | What the remorks are made of: enamel, canvas, vinyl, steel, wood and rubber, with wear, dust and shade |

@@ -1,10 +1,11 @@
-// The screens over the game: start, pause, results and help. They work with a
+// The screens over the game: start, drivers, pause, results and help. They work with a
 // mouse, the keyboard and a gamepad.
-export type Screen = 'start' | 'pause' | 'results' | 'help'
+export type Screen = 'start' | 'drivers' | 'pause' | 'results' | 'help'
 export function menu(root: HTMLElement, act: Record<string, () => void>) {
   const screens = [...root.querySelectorAll<HTMLElement>('[data-screen]')]
   const trail: Screen[] = []
-  const buttons = () => [...root.querySelectorAll<HTMLButtonElement>(':scope > [data-screen]:not([hidden]) button')]
+  // Of a row to choose from, only the chosen one takes part: left and right change it.
+  const buttons = () => [...root.querySelectorAll<HTMLButtonElement>(':scope > [data-screen]:not([hidden]) button:not([aria-checked=false])')]
   const draw = () => {
     const now = trail.at(-1)
     root.hidden = !now

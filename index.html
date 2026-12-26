@@ -62,6 +62,14 @@
         <button type="button" data-do="help">How to drive</button>
         <button type="button" data-do="credits">Credits</button>
       </section>
+      <section data-screen="drivers" aria-label="Choose your driver" hidden>
+        <h2>Choose your driver</h2>
+        <div id="card" aria-live="polite"><b id="who"></b><p id="about"></p></div>
+        <div id="cast" role="radiogroup" aria-label="Drivers"></div>
+        <button type="button" data-do="back">Back</button>
+        <button type="button" data-do="go" id="go">Start</button>
+        <strong id="ready" aria-hidden="true">Ready!</strong>
+      </section>
       <section data-screen="pause" aria-label="Paused" hidden>
         <h2>Paused</h2>
         <button type="button" data-do="resume">Continue</button>

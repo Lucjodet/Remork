@@ -4,6 +4,7 @@ import { stage } from './band'
 import { poll, pressed, read, rumble } from './controls'
 import { credits } from './credits'
 import { detail, light, touch } from './device'
+import { cast, driverKey } from './drivers'
 import { effects } from './effects'
 import { fleet } from './fleet'
 import { basket, kinds, opening, windup } from './fruit'
@@ -11,6 +12,7 @@ import { pack, replay, Tape, unpack, type Lap } from './ghost'
 import { abs, atan2, clamp, cos, damp, hypot, lerp, lerpAngle, max, min, PI, sin, wrap } from './math'
 import { menu } from './menu'
 import { juice, orchard } from './orchard'
+import { file } from './library'
 import { loadTuning, panel, save } from './panel'
 import { facing, lapsToRun, ordinal, put, Race, type Racer } from './race'
 import { axle, speedOf } from './remork'
@@ -94,13 +96,15 @@ let best: number | null = null,
   muted = false,
   tuneful = true,
   level: Level = 'fair',
-  places: Partial<Record<Level, number>> = {}
+  places: Partial<Record<Level, number>> = {},
+  who = 0 // the driver
 try {
   best = Number(localStorage.getItem(bestKey)) || null
   muted = localStorage.getItem(muteKey) === 'true'
   tuneful = localStorage.getItem(musicKey) !== 'false'
   const l = JSON.parse(localStorage.getItem(levelKey) ?? 'null')
   if (l in levels) level = l
+  who = max(0, cast.findIndex((d) => d.name === JSON.parse(localStorage.getItem(driverKey) ?? 'null')))
   for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(placesKey) ?? '{}'))) if (k in levels && Number(v) >= 1 && Number(v) <= 6) places[k as Level] = Number(v)
   ghost = unpack(JSON.parse(localStorage.getItem(ghostKey) ?? 'null'))
 } catch {
@@ -122,9 +126,13 @@ let since = 0 // seconds since the player finished
 let shown = false // results
 let glee = 0 // seconds the passengers go on celebrating a hit
 
+let leaving = 0 // the pause between choosing a driver and the grid
 function begin(solo: boolean) {
   const marks = race.solo ? race.me.laps.bestMarks : ghost && ghost.time === best ? ghost.marks : null
   race = new Race(tuning, solo, level, solo ? best : null)
+  race.me.color = cast[who].color
+  clearTimeout(leaving)
+  leaving = 0
   if (solo) race.me.laps.bestMarks = marks
   swing = race.me.state.heading
   called = 4
@@ -139,11 +147,11 @@ function begin(solo: boolean) {
   $('rank').textContent = 'Remork'
   $('board').replaceChildren()
   $('delta').textContent = ''
-  pack5.group.visible = !solo
   tags.forEach((t) => (t.hidden = true))
   hud()
   say('')
   screens.close()
+  document.body.classList.remove('ready')
   audio.pause(false)
 }
 function recover() {
@@ -191,9 +199,10 @@ function showDelta() {
   d.textContent = laps.delta === null ? '' : (laps.delta < 0 ? '−' : '+') + abs(laps.delta).toFixed(2)
   d.className = 'delta ' + (laps.delta !== null && laps.delta < 0 ? 'good' : 'bad')
 }
+const tint = (color: number) => '#' + color.toString(16).padStart(6, '0')
 const swatch = (color: number) => {
   const i = document.createElement('i')
-  i.style.background = '#' + color.toString(16).padStart(6, '0')
+  i.style.background = tint(color)
   return i
 }
 const cell = (tag: string, ...inside: (string | Node)[]) => {
@@ -238,7 +247,7 @@ function notes() {
 }
 const tags = race.rivals.map((r) => {
   const t = cell('span', r.name)
-  t.style.borderColor = '#' + r.color.toString(16).padStart(6, '0')
+  t.style.borderColor = tint(r.color)
   t.hidden = true
   $('tags').append(t)
   return t
@@ -290,11 +299,11 @@ function drawMap() {
   const past = race.solo && haunted && ghost && laps.lap ? replay(ghost, laps.time) : null
   for (const r of race.rivals) {
     dot(r.state.x, r.state.z, 7, '#201a14')
-    dot(r.state.x, r.state.z, 5.5, '#' + r.color.toString(16).padStart(6, '0'))
+    dot(r.state.x, r.state.z, 5.5, tint(r.color))
   }
   if (past) dot(past.x, past.z, 5.5, '#bfe6ff')
   dot(state.x, state.z, 9, '#fff6e2')
-  dot(state.x, state.z, 6.5, '#e0402a')
+  dot(state.x, state.z, 6.5, tint(race.me.color))
 }
 panel($('tune'), tuning, () => (tuned = JSON.stringify(defaults) !== JSON.stringify(tuning)))
 
@@ -332,6 +341,60 @@ const setLevel = (by: number) => {
   save(levelKey, level)
   notes()
 }
+// Choosing a driver: a row of portraits, and the real thing behind them.
+const tiles = cast.map((d, i) => {
+  const b = document.createElement('button'), face = document.createElement('i')
+  b.type = 'button'
+  b.setAttribute('role', 'radio')
+  b.dataset.turn = 'driver'
+  b.style.setProperty('--own', tint(d.color))
+  face.style.backgroundImage = `url(${file('drivers.webp')})`
+  face.style.backgroundPositionX = `${(i / (cast.length - 1)) * 100}%`
+  b.append(face, cell('span', d.name))
+  // A click or tap chooses; a second one, or Enter, starts.
+  b.addEventListener('click', (e) => (e.detail && i !== who ? pick(i) : go()))
+  return b
+})
+$('cast').append(...tiles)
+let whirl = 0 // the camera swinging round to the next driver
+function pick(i: number, quietly = false) {
+  if (leaving) return
+  const n = cast.length, by = i - who
+  i = (i + n) % n
+  if (!quietly) {
+    whirl = by < 0 ? -1 : 1
+    audio.pick(false)
+    save(driverKey, cast[i].name)
+  }
+  who = i
+  race.me.color = cast[i].color
+  cart.choose(cast[i])
+  tiles.forEach((b, k) => {
+    b.setAttribute('aria-checked', String(k === i))
+    b.tabIndex = k === i ? 0 : -1
+  })
+  $('who').textContent = cast[i].name
+  $('about').textContent = cast[i].about
+  const card = $('card')
+  card.style.setProperty('--own', tint(cast[i].color))
+  for (const a of card.getAnimations({ subtree: true })) { a.cancel(); a.play() }
+  if (!quietly) tiles[i].focus({ preventScroll: true })
+}
+let alone = false // the time trial comes next, not a race
+function choose(solo: boolean) {
+  fill()
+  alone = solo
+  $('go').textContent = solo ? 'Start time trial' : 'Start race'
+  screens.over('drivers')
+  tiles[who].focus({ preventScroll: true })
+}
+function go() {
+  if (leaving || screens.now !== 'drivers') return
+  fill()
+  audio.pick(true)
+  document.body.classList.add('ready')
+  leaving = window.setTimeout(() => begin(alone), 1150)
+}
 const pause = () => {
   thumbs.release()
   screens.show('pause')
@@ -347,9 +410,14 @@ const quit = () => {
   screens.show('start')
   notes()
 }
-const back = () => screens.back()
+const back = () => {
+  clearTimeout(leaving)
+  leaving = 0
+  document.body.classList.remove('ready')
+  screens.back()
+}
 const screens = menu($('menu'), {
-  race: () => { fill(); begin(false) }, trial: () => { fill(); begin(true) }, again: () => begin(race.solo), quit,
+  race: () => choose(false), trial: () => choose(true), go, 'driver:next': () => pick(who + 1), 'driver:last': () => pick(who - 1), again: () => begin(race.solo), quit,
   resume: () => { fill(); resume() }, recover: () => { resume(); recover() }, mute, music, back,
   help: () => screens.over('help'), credits: showCredits, 'level:next': () => setLevel(1), 'level:last': () => setLevel(-1),
   'track:next': () => setTrack(1), 'track:last': () => setTrack(-1),
@@ -357,10 +425,11 @@ const screens = menu($('menu'), {
 const escape = () => {
   if (!$('credits').hidden) showCredits()
   else if (screens.now === 'pause') resume()
-  else if (screens.now === 'help') back()
+  else if (screens.now === 'help' || screens.now === 'drivers') back()
   else if (!screens.now) pause()
 }
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden && leaving) back()
   if (document.hidden && !screens.now && !auto) pause()
 })
 // Keys while driving, and keys while a screen is open.
@@ -583,10 +652,13 @@ function posed({ state: r, before, finish, since, side }: Racer, alpha: number):
   }
 }
 const spotted = new T.Vector3()
+let showed = 4.4 // metres from the camera to the driver being chosen
 function frame(alpha: number, elapsed: number, now: number) {
   const { me } = race, { state: r, laps } = me
   const pose = posed(me, alpha), lobby = screens.now === 'start' || (screens.now === 'help' && !race.time && !race.solo && race.countdown > 3.5)
-  const others = race.rivals.map((o) => posed(o, alpha))
+  const showroom = screens.now === 'drivers', others = race.rivals.map((o) => posed(o, alpha))
+  pack5.group.visible = !race.solo && !showroom
+  if (showroom && leaving) pose.salute = !!(pose.thrill = 1)
   glee = max(0, glee - elapsed)
   if (glee) pose.thrill = 1
   cart.update(pose, elapsed)
@@ -616,7 +688,7 @@ function frame(alpha: number, elapsed: number, now: number) {
   audio.update({
     others: heard.slice(0, 2),
     band: ear(stage, 75),
-    score: race.solo || lobby ? undefined : { countdown: race.countdown, last: laps.lap === lapsToRun, over: me.finish !== null },
+    score: race.solo || lobby || showroom ? undefined : { countdown: race.countdown, last: laps.lap === lapsToRun, over: me.finish !== null },
     speed: v, throttle, boosting: r.boosting, surface: surfaceAt(r.towSpot),
     slip: clamp((slipping - 0.12) * 2.2, 0, 1), slide: clamp((abs(r.slide) - 2.6) / 6, 0, 1),
     jungle: samples[r.spot.i].surface === 'stone' ? 0.25 : 1,
@@ -625,9 +697,17 @@ function frame(alpha: number, elapsed: number, now: number) {
   swing = lerpAngle(swing, lerpAngle(pose.heading, course, 0.55), damp(5.2, elapsed))
   shake = Math.max(0, shake - elapsed * 2.6)
   const jolt = () => (Math.random() - 0.5) * 0.35 * shake
-  const over = me.finish !== null, inside = ride && !over && !lobby
+  const over = me.finish !== null, inside = ride && !over && !lobby && !showroom
   cart.seat.visible = !inside
-  if (lobby) {
+  if (showroom) {
+    // Round the front of the player's remork, from the middle of the road, with
+    // room for the words on the left and the portraits below.
+    whirl -= whirl * damp(6.5, elapsed)
+    const turn = pose.heading + 0.5 + 0.13 * sin(now * 0.5) + whirl * 1.1, far = leaving ? 3.5 : 4.4
+    showed += (far - showed) * damp(5, elapsed)
+    eye.set(pose.x + sin(turn) * showed, 1.5, pose.z + cos(turn) * showed)
+    gaze.set(pose.x - sin(pose.heading) * 0.35, 1.12, pose.z - cos(pose.heading) * 0.35)
+  } else if (lobby) {
     // The grid from behind, with the player's remork on the right.
     const t = now * 0.09, from = point(length - 39 + 0.8 * sin(t), 0.8 + 0.7 * sin(t * 0.7)), way = facing(length - 23.5) + 0.02 + 0.03 * sin(t)
     if (lobbyView) {
@@ -662,7 +742,17 @@ function frame(alpha: number, elapsed: number, now: number) {
     camera.lookAt(a, b, c)
   }
   const fov = (inside ? 74 : 58) + clamp(v / 23, 0, 1.4) * 12 + (r.boosting ? 5 : 0)
-  camera.fov += (fov - camera.fov) * damp(5, elapsed)
+  if (showroom) {
+    const w = innerWidth, h = innerHeight
+    camera.fov = 40
+    camera.setViewOffset(w, h, -0.13 * w, 0.1 * h, w, h)
+  } else {
+    if (camera.view?.enabled) {
+      camera.clearViewOffset()
+      camera.fov = fov
+    }
+    camera.fov += (fov - camera.fov) * damp(5, elapsed)
+  }
   camera.updateProjectionMatrix()
 
   // Snap the shadow frame to whole texels so edges do not crawl.
@@ -730,11 +820,12 @@ async function start() {
   pack5 = fleet(bayon, race.rivals.map((r) => r.color))
   fruit = orchard(scene, bayon.shine)
   scene.add(cart.root, spirit.root, pack5.group)
+  pick(who, true)
   await Promise.all([bayon.warm(camera), audio.prepare()])
   if (import.meta.env.DEV)
     window.remork = {
       get race() { return race }, get state() { return race.me.state }, get laps() { return race.me.laps }, get ghost() { return ghost }, get cart() { return cart }, get fruit() { return fruit },
-      renderer, bayon, scene, camera, site, audio, screens, rivals: pack5,
+      renderer, bayon, scene, camera, site, audio, screens, cast, rivals: pack5,
       /** The whole pack together at one place, the player behind. */
       bunch(s: number) {
         if (race.solo) begin(false)

@@ -2,13 +2,16 @@
 // Their shapes come from tools/bake/riders.ts.
 import * as T from 'three'
 import { swing, windup } from './fruit'
+import type { Look } from './drivers'
 import type { loadRiders } from './library'
 import { acos, clamp, cos, sin } from './math'
 import { noise, openness, placed } from './surface'
 
 /** What the riders wear, by number, as stored in their `kind` attribute. */
-export const cloths = { skin: 0, shirt: 1, polo: 2, blouse: 3, twill: 4, print: 5, krama: 6, straw: 7, hair: 8, leather: 9, plain: 10 } as const
+export const cloths = { skin: 0, shirt: 1, polo: 2, blouse: 3, twill: 4, print: 5, krama: 6, straw: 7, hair: 8, leather: 9, plain: 10, plaid: 11, stripe: 12 } as const
 
+/** Sculpted people, by the name of their pieces in riders.glb. */
+export type Who = 'driver' | 'rider0' | 'rider1' | 'ace0' | 'ace1'
 export type People = Awaited<ReturnType<typeof loadRiders>>
 type V = [number, number, number]
 
@@ -17,17 +20,21 @@ type V = [number, number, number]
 export function clothed(faces: T.Texture, shine: T.Texture) {
   const m = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, envMap: shine, envMapIntensity: 0.6 })
   m.customProgramCacheKey = () => 'people'
+  // One person's own face: a step along the sheet, a tan, and a moustache and stubble.
+  const own = m.userData.own = { step: { value: 0 }, tan: { value: new T.Vector3(1, 1, 1) }, beard: { value: new T.Vector2() }, brim: { value: 9 } }
   m.onBeforeCompile = (s) => {
     openness(s)
     s.uniforms.faces = { value: faces }
+    Object.assign(s.uniforms, own)
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec3 rest; attribute vec4 _kind;
         #ifdef USE_INSTANCING
           attribute float who;
         #endif
+        uniform float step;
         varying vec3 vRest, vOut; varying vec2 vCloth; varying float vKind, vPicture, vSky, vWho;`)
-      .replace('#include <color_vertex>', `vKind = _kind.x; vPicture = _kind.y / 255.; vSky = _kind.z / 255.; vRest = rest; vOut = normal; vCloth = uv; vColor = color; vWho = 0.;
+      .replace('#include <color_vertex>', `vKind = _kind.x; vPicture = _kind.y / 255.; vSky = _kind.z / 255.; vRest = rest; vOut = normal; vCloth = uv; vColor = color; vWho = step;
         #ifdef USE_INSTANCING
           vWho = who;
           // Each rival's party has its own shirts and its own depth of tan.
@@ -38,7 +45,7 @@ export function clothed(faces: T.Texture, shine: T.Texture) {
         #endif`)
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D faces; varying vec3 vRest, vOut; varying vec2 vCloth; varying float vKind, vPicture, vSky, vWho;
+        uniform sampler2D faces; uniform vec3 tan; uniform vec2 beard; uniform float brim; varying vec3 vRest, vOut; varying vec2 vCloth; varying float vKind, vPicture, vSky, vWho;
         ${noise}
         float cRough, cHeight, cSheen;
         float ridge(vec3 p) { float r = 1. - abs(2. * noise3(p) - 1.); return r * r; }
@@ -55,7 +62,13 @@ export function clothed(faces: T.Texture, shine: T.Texture) {
             c *= vec3(.80, .78, .78) + vec3(.22, .25, .27) * mottle + .10 * (pore - .5) * thread;
             // Faces stand in a row on the sheet, so a step sideways is a new person.
             vec4 f = texture2D(faces, vCloth + vec2(vPicture > 0. && vCloth.x < .75 ? .25 * vWho : 0., 0.));
-            c = mix(c, f.rgb, vPicture);
+            // Hair on the face. Every face has its nose and mouth in the same place.
+            vec2 at = vec2(abs(fract(vCloth.x * 4.) * 418. - 212.), vCloth.y * 836.);
+            float hairs = .55 + .45 * noise3(vec3(vCloth.x * 900., vCloth.y * 260., 2.));
+            float lip = smoothstep(13., 6., abs(at.y - 296. - .0055 * at.x * at.x)) * smoothstep(54., 40., at.x);
+            float jaw = smoothstep(-6., 22., at.y - mix(302., 196., smoothstep(46., 128., at.x))) * smoothstep(.85, 1.25, length((at - vec2(0., 316.)) / vec2(46., 14.)));
+            f.rgb = mix(f.rgb, vec3(.018, .014, .012), clamp(max(lip * beard.x, jaw * beard.y * .85) * hairs * 1.15 * step(vCloth.x, .75), 0., .93));
+            c = mix(c, f.rgb, vPicture) * tan;
             cRough = mix(.56 + .1 * mottle, mix(.62, .22, smoothstep(.35, .95, f.a)), vPicture);
             cHeight = .00022 * pore * thread + .0006 * mottle * near;
           } else if (k < 6.5) {
@@ -120,10 +133,24 @@ export function clothed(faces: T.Texture, shine: T.Texture) {
             cHeight = .0007 * strand * near; cRough = .74;
           } else if (k < 8.5) {
             float lock_ = noise3(vec3(q.x * 420., q.y * 14., 3.)), fine_ = noise3(vec3(q.x * 1900., q.y * 30., 5.));
-            c *= .55 + .9 * lock_ + .6 * fine_ * near;
-            cHeight = .0016 * lock_ + .0004 * fine_ * near; cRough = .42 + .2 * lock_;
+            // Hidden inside a cap, and thinning out strand by strand at the edge.
+            if (vRest.y > brim || (beard.x + beard.y > 0. && q.y > .152 + .05 * noise3(vec3(q.x * 520., 1., 7.)) - .02 * noise3(vec3(q.x * 60., 4., 7.)))) discard;
+            float comb = noise3(vec3(q.x * 130., q.y * 9., 9.)); c = c * (.35 + .9 * lock_ + .6 * fine_ * near + .5 * comb) + .012 * smoothstep(.55, .9, comb) * lock_;
+            cHeight = .0011 * lock_ * near; cRough = .62 + .2 * lock_;
           } else if (k < 9.5) {
             c *= .75 + .45 * noise3(p * 40.); cRough = .58; cHeight = .0006 * noise3(p * 160.);
+          } else if (k > 11.5) {
+            // Pinstriped twill
+            float pin = stripe(q.x * 95., .09, px * 95. + .03);
+            c = mix(c * (.84 + .24 * soft), c * 2.1 + .02, pin * .55 * near);
+            cHeight = ridge(p * vec3(15., 6., 15.) + 1.7 * soft) * .0055 + noise3(p * 60.) * .0007 * near; cRough = .92; cSheen = .5;
+          } else if (k > 10.5) {
+            // Plaid: broad brown and white checks with a fine dark line
+            float b = px * 30. + .02; vec2 g = q * 30.;
+            float over = stripe(g.x, .27, b) + stripe(g.y, .27, b), fineLine = max(stripe(g.x + .5, .035, b), stripe(g.y + .5, .035, b));
+            c = mix(vec3(.66, .61, .53), vec3(.13, .06, .03), over * .46) * (.86 + .24 * soft);
+            c = mix(c, vec3(.03, .04, .07), fineLine * .7);
+            cHeight = noise3(p * 60.) * .0009 * near; cSheen = .5;
           } else {
             c *= .88 + .2 * soft; cRough = .85; cHeight = .0002 * sin(p.y * 2600.) * thread;
           }
@@ -165,7 +192,7 @@ export function throwing(since: number, out: T.Vector3): number {
 
 /** One person: a still body, a head that turns and arms that bend. Used live
  *  by the player's remork and frozen by the rivals'. */
-export function person(people: People, name: 'driver' | 'rider0' | 'rider1', at: V, back: number, wear: T.Material, level: 0 | 1 = 0) {
+export function person(people: People, name: Who, at: V, back: number, wear: T.Material, level: 0 | 1 = 0) {
   const root = new T.Group()
   root.position.set(...at)
   const pivot = (id: string) => new T.Vector3(...people.pivots[`${name}-${id}-0`])
@@ -207,6 +234,32 @@ export function person(people: People, name: 'driver' | 'rider0' | 'rider1', at:
     }
   })
   return { root, body, head, arms, y: at[1] }
+}
+
+/** Dress one of the drivers a player can choose. The bodies come undyed; what
+ *  each point is made of says which of the driver's colours it takes. */
+export function dress(who: ReturnType<typeof person>, wear: T.Material, look: Look) {
+  const c = new T.Color(), { own } = wear.userData
+  own.step.value = look.face
+  own.tan.value.set(...look.tan)
+  own.beard.value.set(look.moustache, look.stubble)
+  own.brim.value = look.cap ? who.root.position.y + who.head.position.y + 0.052 : 9
+  const dyes: Record<number, [number, number]> = {
+    [cloths.shirt]: [look.shirt, cloths.shirt], [cloths.plaid]: [look.shirt, look.cuffs ? cloths.plaid : cloths.shirt],
+    [cloths.twill]: [look.trousers, look.stripes ? cloths.stripe : cloths.twill], [cloths.leather]: [look.shoes, cloths.leather], [cloths.hair]: [look.hair, cloths.hair],
+  }
+  who.root.traverse((o) => {
+    const g = (o as T.Mesh).geometry, kind = g?.attributes._kind as T.BufferAttribute | undefined
+    if (!kind) return
+    const { color } = g.attributes, was: Float32Array = g.userData.was ??= Float32Array.from({ length: kind.count }, (_, i) => kind.getX(i))
+    was.forEach((k, i) => {
+      const dye = dyes[Math.round(k)]
+      if (!dye) return
+      c.set(dye[0]).toArray(color.array, i * 3)
+      kind.setX(i, dye[1])
+    })
+    color.needsUpdate = kind.needsUpdate = true
+  })
 }
 
 /** Draw a coarse copy of a mesh into the shadow map: its triangles sit after

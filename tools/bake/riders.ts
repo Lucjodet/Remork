@@ -81,6 +81,9 @@ interface Pose {
   top: { cloth: keyof typeof cloths; tint: number; collar: boolean; sleeve: number }
   legs: { cloth: keyof typeof cloths; tint: number; cut: 'shorts' | 'straight' | 'loose' }
   face: number; hat: 'trilby' | 'sun' | null; tone: number; shoe: number; smile: number; scarf?: boolean
+  sandals?: boolean; rolled?: boolean
+  /** No scarf or helmet: a proper neck, and hair with some body. */
+  bare?: boolean
 }
 function person(q: Pose, maps: any): Piece[] {
   const [cl, sl] = [cos(q.lean), sin(q.lean)], [, hy, hz] = q.hip, g = q.build
@@ -89,7 +92,7 @@ function person(q: Pose, maps: any): Piece[] {
   const upright = (y: number, z: number) => { const a = y - hy, b = z - hz, h = a * cl + b * sl; return [h, -a * sl + b * cl - q.curve * h * h] }
   const w = q.woman ? 0.9 : 1, across = (q.woman ? 0.158 : 0.178) * (0.94 + 0.06 * g)
   const shoulder = (s: number) => place(s * across, 0.392, -0.012), neck = place(0, 0.41, -0.012)
-  const head: P = add(place(0, 0.44, 0), [0, 0.198, 0.03])
+  const head: P = add(place(0, 0.44, 0), [0, q.bare ? 0.176 : 0.198, q.bare ? 0.036 : 0.03]), thick = q.bare ? 0.009 : 0
   const arms = [-1, 1].map((s) => {
     const S = shoulder(s), h = q.wrists(s), E = bend(S, h.at, 0.275 * w ** 0.5, 0.25 * w ** 0.5, q.elbow(s))
     const N = unit(add(h.N, h.D, -dot(h.N, h.D))), side = flip(cross(h.D, N), 1), T_ = side[0] * s > 0 ? add([0, 0, 0], side, -1) : side
@@ -119,7 +122,7 @@ function person(q: Pose, maps: any): Piece[] {
       const c = [r, h], A = [0.069, 0.482], B = [0.108, 0.438], t = clamp(((c[0] - A[0]) * (B[0] - A[0]) + (c[1] - A[1]) * (B[1] - A[1])) / ((B[0] - A[0]) ** 2 + (B[1] - A[1]) ** 2))
       let k = hypot(c[0] - A[0] - t * (B[0] - A[0]), c[1] - A[1] - t * (B[1] - A[1])) - 0.0062
       if (d > 0) k = max(k, 0.006 + 0.7 * (h - 0.432) - a)
-      f = min(f, k)
+      f = q.bare ? melt(f, k, 0.009) : min(f, k)
       // Open at the throat
       if (d > 0) f = carve(f, (a - 0.62 * (h - 0.36)) * 0.8, 0.006)
     } else f = melt(f, hypot(r - 0.078, h - 0.443 + 0.16 * d) - 0.0075, 0.006)
@@ -170,6 +173,7 @@ function person(q: Pose, maps: any): Piece[] {
     const s = x < 0 ? -1 : 1, A = flip(q.ankle, s), c = cos(turn * s), n = sin(turn * s), u = x - A[0], v = z - A[2]
     return [(u * c - v * n) * s, y - q.toe, u * n + v * c] as P
   }
+  const sandals = q.woman || q.scarf || q.sandals
   const barefoot: Field = (x, y, z) => {
     const [a, b, c] = foot(x, y, z)
     let f = limb(a, b, c, [0, 0.085, -0.004], [0, 0.03, -0.035], 0.031, 0.027)
@@ -189,14 +193,13 @@ function person(q: Pose, maps: any): Piece[] {
   const sole: Field = (x, y, z) => {
     const [a, b, c] = foot(x, y, z), half = 0.045 - 0.008 * clamp((0.02 - c) / 0.09)
     const flat = hypot(max(abs(a) - half + 0.04, 0), max(abs(c - 0.052) - 0.128 + 0.04, 0)) - 0.04
-    return max(flat, abs(b - (q.hat === 'sun' || q.scarf ? 0.006 : 0.013)) - (q.hat === 'sun' || q.scarf ? 0.0075 : 0.0135))
+    return max(flat, abs(b - (sandals ? 0.006 : 0.013)) - (sandals ? 0.0075 : 0.0135))
   }
   const strap: Field = (x, y, z) => {
     const [a, b, c] = foot(x, y, z)
     const inner = max(barefoot(x, y, z) - 0.006, 0.004 - b)
     return max(inner, min(abs(c - 0.105 + a * 0.25) - 0.017, abs(hypot(c + 0.03, (b - 0.06) * 0.7) - 0.028) - 0.007))
   }
-  const sandals = q.woman || q.scarf
 
   // Everything together, for how much sky each point sees.
   const hatY = head[1] + 0.055
@@ -219,7 +222,7 @@ function person(q: Pose, maps: any): Piece[] {
     { field: shirt, low: sLow, high: sHigh, step: 0.0062, cloth: q.top.cloth, tint: q.top.tint, uv: round, goals: [2100, 620, 150] },
     { field: pants, low: lLow, high: lHigh, step: 0.0068, cloth: q.legs.cloth, tint: q.legs.tint, goals: [1900, 540, 170],
       uv: (x, y, z) => { const i = x < 0 ? 0 : 1; return z < knees[i][2] - 0.03 && y > knees[i][1] - 0.12 ? [abs(atan2(x - knees[i][0], y - hy)) * 0.08, z - hz] : [abs(atan2(x - ankles[i][0], z - ankles[i][2])) * 0.08, knees[i][2] - hz + knees[i][1] - y] } },
-    { field: (x, y, z) => { const [h, d] = upright(y, z); return melt(limb(x, y, z, neck, add(head, [0, -0.06, -0.026]), 0.062 * w, 0.057 * w), egg(x, h, d, [0, 0.36, 0.02], [0.1, 0.09, 0.07]), 0.03) }, low: add(neck, [-0.1, -0.1, -0.09]), high: add(head, [0.1, -0.05, 0.08]), step: 0.006, cloth: 'skin', tint: tone, goals: [420, 160, 0] },
+    { field: (x, y, z) => { const [h, d] = upright(y, z); return melt(limb(x, y, z, neck, add(head, [0, -0.06, -0.026]), 0.062 * w + thick, 0.057 * w + thick), egg(x, h, d, [0, 0.36 + thick, 0.02], [0.1 + 3 * thick, 0.09, 0.07]), 0.03 + 2 * thick) }, low: add(neck, [-0.1, -0.1, -0.09]), high: add(head, [0.1, -0.05, 0.08]), step: 0.006, cloth: 'skin', tint: tone, goals: [420, 160, 0] },
   ]
   if (cut === 'shorts') layers.push({ field: leg, low: lLow, high: lHigh, step: 0.006, cloth: 'skin', tint: tone, goals: [900, 240, 70] })
   if (sandals) layers.push(
@@ -254,6 +257,12 @@ function person(q: Pose, maps: any): Piece[] {
         return carve(f, max(limb(x, y, z, a.S, a.E, 0.051 * r, 0.053 * r), -along - 0.035), 0.004)
       }, ...((b) => ({ low: b[0], high: b[1] }))(box([a.S, cuff], 0.075)), step: 0.0052, cloth: q.top.cloth, tint: q.top.tint, uv: (x, y, z) => { const [u, v] = limbUv(a.S, a.E, 0.06)(x, y, z); return [u + 0.3, 0.39 - v] }, goals: [620, 220, 40] },
       { field: bone, ...((b) => ({ low: b[0], high: b[1] }))(box([a.S, a.E], 0.055)), step: 0.0055, cloth: 'skin', tint: tone, goals: [420, 160, 30] },
+      // A sleeve rolled up twice, its lining showing.
+      ...(q.rolled ? [{ field: ((x, y, z) => {
+        const t = dot(sub([x, y, z], cuff), down), turns = abs(t + 0.02) - 0.021
+        const f = limb(x, y, z, add(cuff, down, -0.08), add(cuff, down, 0.04), 0.0665 * r, 0.0655 * r) - 0.004 * pleat(x * 13, (y + z) * 13, z * 9) - 0.0018 * cos((t + 0.02) * 300)
+        return carve(max(f, turns), limb(x, y, z, a.S, a.E, 0.053 * r, 0.055 * r), 0.004)
+      }) as Field, ...((b) => ({ low: b[0], high: b[1] }))(box([cuff], 0.11)), step: 0.0046, cloth: 'plaid' as const, tint: q.top.tint, uv: limbUv(a.S, a.E, 0.06), goals: [420, 150, 30] as [number, number, number] }] : []),
     ] })
     const flesh = mid(a.E, a.W, 0.26), closed = hand(a.W, a.D, a.N, a.inner, a.curl, a.spread, q.woman ? 0.92 : 1)
     pieces.push({ name: 'fore' + i, pivot: a.E, wrist: a.W, layers: [
@@ -306,6 +315,14 @@ function headOf(q: Pose, at: P, maps: any): Raw[] {
       if (cloth === 'hair') {
         const [u, v] = [(i - from) % 89 / 88, Math.floor((i - from) / 89) / 19]
         const c = new T.Color(q.woman ? 0x15110f : 0x1c1917)
+        if (q.bare) {
+          // Combed over from a parting: higher at the front, nothing at the edge.
+          const e = r.position.length - 3, [px, py, pz] = [0, 1, 2].map((k) => r.position[e + k] - at[k]), n = [nrm.getX(i), nrm.getY(i), nrm.getZ(i)]
+          const root = clamp((1 - v) / 0.45), top = clamp((py - 0.045) / 0.06), front = clamp((pz + 0.02) / 0.09)
+          const wave = pleat(px * 26 + pz * 9 + 4, pz * 11 - px * 5, py * 9)
+          const lift = root * root * (3 - 2 * root) * (0.001 + top * (0.004 + 0.016 * front) + 0.0075 * wave * (0.15 + top))
+          for (let k = 0; k < 3; k++) r.position[e + k] += n[k] * lift
+        }
         r.color.push(c.r, c.g, c.b); r.uv.push(abs(2 * u - 1) * 0.3, v * 0.2); r.kind.push(cloths.hair, 0, 0, 0)
       } else {
         const l = layer.getX(i), ear = i >= faceEnd && l > 2.5
@@ -405,12 +422,15 @@ export async function riders() {
   // The handlebar grip, from vehicle.ts, seen from the driver's saddle.
   const c = cos(-0.36), s = sin(-0.36), fork = (p: P): P => [p[0], 0.29 + p[1] * c - p[2] * s, 0.68 + p[1] * s + p[2] * c]
   const saddle: P = [0, 0.85, -0.25], grip = (side: number) => { const a = fork([side * 0.25, 0.762, -0.066]), b = fork([side * 0.37, 0.76, -0.165]); return { at: sub(mid(a, b, 0.55), saddle), axis: unit(sub(b, a)) } }
+  const riding = {
+    woman: false, hip: [0, 0.05, -0.02], seat: -0.032, lean: 0.17, curve: 0.22, build: 1.02,
+    knee: bend([0.085, 0.045, 0], [0.165, -0.47, 0.25], 0.42, 0.4, [0.35, 0.4, 1]), ankle: [0.165, -0.47, 0.25], toe: -0.557,
+    wrists: (k) => { const { at, axis } = grip(k), N = unit([0.0, 1, -0.32]), D = unit(cross(axis, N)), F: P = D[2] > 0 ? D : [-D[0], -D[1], -D[2]], n = unit(cross(F, axis)), up: P = n[1] > 0 ? n : [-n[0], -n[1], -n[2]]; return { at: add(add(at, F, -0.094), up, 0.026), D: F, N: up, curl: [0.62, 1.25, 1.0], spread: 0 } },
+    elbow: (k) => [k * 0.9, -0.55, -0.25],
+  }
   const list = [
     person({
-      name: 'driver', woman: false, hip: [0, 0.05, -0.02], seat: -0.032, lean: 0.17, curve: 0.22, build: 1.02,
-      knee: bend([0.085, 0.045, 0], [0.165, -0.47, 0.25], 0.42, 0.4, [0.35, 0.4, 1]), ankle: [0.165, -0.47, 0.25], toe: -0.557,
-      wrists: (k) => { const { at, axis } = grip(k), N = unit([0.0, 1, -0.32]), D = unit(cross(axis, N)), F: P = D[2] > 0 ? D : [-D[0], -D[1], -D[2]], n = unit(cross(F, axis)), up: P = n[1] > 0 ? n : [-n[0], -n[1], -n[2]]; return { at: add(add(at, F, -0.094), up, 0.026), D: F, N: up, curl: [0.62, 1.25, 1.0], spread: 0 } },
-      elbow: (k) => [k * 0.9, -0.55, -0.25],
+      name: 'driver', ...riding,
       top: { cloth: 'polo', tint: 0xffffff, collar: true, sleeve: 0.62 }, legs: { cloth: 'twill', tint: 0x2c2e33, cut: 'straight' },
       face: 0, hat: null, tone: 7, shoe: 0x33241a, smile: 0.25, scarf: true,
     }, maps),
@@ -430,9 +450,20 @@ export async function riders() {
       top: { cloth: 'blouse', tint: 0xd8cfc0, collar: false, sleeve: 0.55 }, legs: { cloth: 'print', tint: 0x2b4a63, cut: 'loose' },
       face: 0, hat: 'sun', tone: 3, shoe: 0x6b4a30, smile: 1,
     }, maps),
+    // The drivers to choose from. Their colours are put on by src/drivers.ts.
+    person({
+      name: 'ace0', ...riding, build: 0.97,
+      top: { cloth: 'shirt', tint: 0xffffff, collar: true, sleeve: 0.66 }, legs: { cloth: 'twill', tint: 0xffffff, cut: 'straight' },
+      face: 0, hat: null, tone: 7, shoe: 0xffffff, smile: 0.7, sandals: true, bare: true,
+    }, maps),
+    person({
+      name: 'ace1', ...riding, build: 1.1,
+      top: { cloth: 'shirt', tint: 0xffffff, collar: true, sleeve: 0.86 }, legs: { cloth: 'twill', tint: 0xffffff, cut: 'straight' },
+      face: 0, hat: null, tone: 7, shoe: 0xffffff, smile: 0.5, rolled: true, bare: true,
+    }, maps),
   ]
   const out: object[] = [], sizes: string[] = []
-  for (const [i, name] of ['driver', 'rider0', 'rider1'].entries()) for (const p of list[i]) {
+  for (const [i, name] of ['driver', 'rider0', 'rider1', 'ace0', 'ace1'].entries()) for (const p of list[i]) {
     const total = [0, 0, 0]
     for (let level = 0; level < 3; level++) {
       const o = { name: `${name}-${p.name}-${level}`, pivot: p.pivot, wrist: p.wrist, position: [] as number[], normal: [] as number[], color: [] as number[], uv: [] as number[], kind: [] as number[], index: [] as number[], loose: true }
