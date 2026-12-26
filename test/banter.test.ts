@@ -8,7 +8,7 @@ import cues from '../src/shouts.json'
 import { defaults } from '../src/tuning'
 
 const run = (solo: boolean, listen: boolean, seconds = 100) => {
-  const race = new Race({ ...defaults }, solo, 'fair'), banter = new Banter(race), heard: (Shout & { t: number; far: number })[] = []
+  const race = new Race({ ...defaults }, solo, 'fair'), banter = new Banter(race, cast[0].voice), heard: (Shout & { t: number; far: number })[] = []
   for (let i = 0; i < seconds * 120; i++) {
     race.tick(autopilot(race.me.state, race.me.tuning), 1 / 120)
     if (i % 600 === 0) race.toss(race.me)
@@ -35,10 +35,14 @@ describe('insults', () => {
     expect(race.racers.map((r) => r.distance)).toEqual(quiet.racers.map((r) => r.distance))
   })
   it('are not heard alone on the track', () => expect(run(true, true, 20).heard).toEqual([]))
-  it('have a clip for every line in every voice', () => {
-    const flat = cues.flat()
+  it('are only yelled in a voice that has the clip', () => {
+    for (const s of heard) expect(cues[(s.by.driver ?? cast[0]).voice!][s.line]).toBeTruthy()
+  })
+  it('have clips in order, and something to say on every occasion in every voice', () => {
+    const flat = cues.flatMap((row) => row.filter((c) => c !== null))
     for (const row of cues) expect(row.length).toBe(insults.length)
     flat.slice(1).forEach(([from], i) => expect(from).toBeGreaterThan(flat[i][0] + flat[i][1]))
-    for (const d of [...cast, ...drivers]) expect(cues[d.voice!.who]).toBeDefined()
+    for (const row of cues) for (const why of ['pass', 'bump', 'fruit']) expect(insults.some((l, i) => l.when === why && row[i])).toBe(true)
+    for (const d of [...cast, ...drivers]) expect(cues[d.voice!]).toBeDefined()
   })
 })

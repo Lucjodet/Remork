@@ -3,6 +3,7 @@
 import insults from './insults.json'
 import { hypot, random } from './math'
 import type { Race, Racer } from './race'
+import clips from './shouts.json'
 
 export interface Shout { by: Racer; at: Racer; line: number }
 export { insults }
@@ -21,7 +22,8 @@ export class Banter {
   private next = 4 // the start is too crowded to mean anything
   private due: { shout: Shout; at: number } | null = null
 
-  constructor(private readonly race: Race) {}
+  /** `mine` is the voice of the player's driver. */
+  constructor(private readonly race: Race, private readonly mine: number) {}
 
   /** Call after each step of the race. */
   watch(): Shout | null {
@@ -39,6 +41,8 @@ export class Banter {
     this.due = null
     return shout
   }
+
+  voice(of: Racer): number { return of.driver?.voice ?? this.mine }
 
   private passes() {
     const { racers } = this.race
@@ -63,8 +67,11 @@ export class Banter {
     if (now < this.next || this.due || me.finish !== null || by.finish !== null || at.finish !== null) return
     if (now - (this.last.get(by) ?? -Infinity) < again || hypot(by.state.x - me.state.x, by.state.z - me.state.z) > earshot) return
     if (this.chance() > odds[why]) return
-    const fits = insults.flatMap((l, i) => (l.when === why && i !== this.said.get(why) ? [i] : []))
-    const line = fits[Math.floor(this.chance() * fits.length)]
+    const fits = insults.flatMap((l, i) => (l.when === why && clips[this.voice(by)][i] ? [i] : []))
+    // Not the same one twice in a row, unless this voice has no other.
+    const fresh = fits.filter((i) => i !== this.said.get(why)), from = fresh.length ? fresh : fits
+    if (!from.length) return
+    const line = from[Math.floor(this.chance() * from.length)]
     this.said.set(why, line)
     this.last.set(by, now)
     this.next = now + breath

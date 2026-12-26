@@ -89,7 +89,7 @@ The five rivals drive the same physics as you, through the same controls. `src/r
 | `crowd.glb` | Three stalls with sellers, six spectators, the band's players | see the bake log | 1.4 MB |
 | `sky.jpg`, `leaves.webp` | Bayon's sky and undergrowth | | 0.5 MB |
 | `boxing.m4a`, `band.m4a` | Race music and the roadside band | | 1.2 MB |
-| `shouts.m4a` | Eight insults in five voices | | 0.3 MB |
+| `shouts.m4a` | Eight insults in five voices | | 0.2 MB |
 
 **Temple.** The sun never moves and the player never leaves the road, so the bake keeps only what the road can see, sharpest where the road is closest, and stores Bayon's sunlight and shadows in the colours. Each track has its own sun direction in `src/courses.ts`, shared with the game's live lights: change it and that track's buildings need a new bake.
 
@@ -101,7 +101,7 @@ The five rivals drive the same physics as you, through the same controls. `src/r
 
 **Music.** Races play Khmer boxing music, whose drums come in on "Go!" and which runs a little faster on the last lap. A band plays beside the north gallery, and the race music gives way to it as you pass. `npm run bake:music` cuts and loops both from the originals in `tools/bake/music/` (needs a Mac) and writes the loop points to `src/music.json`.
 
-**Insults.** Drivers yell at each other in Khmer when they overtake, get bumped or are hit by fruit, at most once every six seconds, with a speech bubble that translates. The words are in `src/insults.json` (`spoken` is the same line with spaces between the words, for the voice). The voices are synthetic: `tools/bake/shouts/shouts.py` makes them with Zio TTS, turns calm speech into something like a shout, and writes `src/shouts.json`. The wording and pronunciation have not been checked by a Khmer speaker. M turns them off with the rest of the sound; the bubbles stay.
+**Insults.** Drivers yell at each other in Khmer when they overtake, get bumped or are hit by fruit, at most once every six seconds, with a speech bubble that translates. The words are in `src/insults.json`. The voices are synthetic: `tools/bake/shouts/shouts.py` has the Khmer voice model VoxPocket shout each line many times in five designed voices, lets a separate speech recogniser write down what it hears, and keeps only the clips that come back exactly right; a driver never yells a line their voice has no clip for. That checks the words, not how natural they sound: a Khmer speaker has not checked them. M turns them off with the rest of the sound; the bubbles stay.
 
 Everything else is made in code: road, water, moat, laterite walls, rails, grass, start gate, remork, the band and its instruments, and all other sound.
 
@@ -111,7 +111,7 @@ The temple's textures adapt 181 Creative Commons photographs by 23 people, liste
 
 Both recordings were uploaded as CC0 (public domain): [Kun Khmer fight music](https://commons.wikimedia.org/wiki/File:Kun_Khmer_fight_music.wav) by Kke802 on Wikimedia Commons, and [musicians near Neak Pean temple](https://freesound.org/people/rucisko/sounds/469546/) by rucisko on Freesound. The musicians are not named. The boxing track's page says little about its origin, and it has not been confirmed with the uploader.
 
-The drivers' shouts (`shouts.m4a`) were made with [Zio TTS](https://huggingface.co/sombochea/zio-tts) by sombochea and modified. They carry CC BY-SA 4.0, like the model.
+The drivers' shouts (`shouts.m4a`) were made with [VoxPocket](https://huggingface.co/muyleanging/VoxPocket-TTS-Khmer) by Ing Muyleang (Apache 2.0), built on VoxCPM by OpenBMB. The voices were designed from descriptions and are nobody's in particular.
 
 ## Source
 
