@@ -36,13 +36,13 @@ export const cast: Look[] = [
     skill: { id: 'oldhand', rated: { speed: 3, pickup: 1, corners: 3, steady: 5, fruit: 3 }, special: 'Old hand', does: 'Recovers from crashes and fruit in half the time.', daze: 0.5 },
   },
   {
-    name: 'Samnang', about: 'Greets every passenger, and overtakes with a smile.', color: 0x9ccc28,
+    name: 'Sotheara', about: 'Greets every passenger, and overtakes with a smile.', color: 0x9ccc28,
     build: 'ace0', shirt: 0xe4dfd2, trousers: 0x9a7748, shoes: 0x22262c, hair: 0x171514, cap: 0xb59d7c, watch: true, face: 1, tan: [0.92, 0.9, 0.88], moustache: 0.9, stubble: 0.05,
     livery: { body: 0x6f9c0c, roof: 0x24262a, inside: 0x34500a, bike: 0x5b850c, seat: 0x1e1f22, line: 0xf2ecc8, petal: 0x2c56b8 },
     skill: { id: 'favourite', rated: { speed: 3, pickup: 2, corners: 3, steady: 2, fruit: 5 }, special: 'Crowd favourite', does: 'Tips fill the boost half as fast again.', tips: 1.5 },
   },
   {
-    name: 'Rithy', about: 'Knows every short cut in town. Sadly, there are none here.', color: 0x6fb4e6,
+    name: 'Dara', about: 'Knows every short cut in town. Sadly, there are none here.', color: 0x6fb4e6,
     build: 'ace1', shirt: 0x7fa9c9, trousers: 0x2b3444, shoes: 0x2a211b, hair: 0x141312, face: 2, tan: [1.12, 1.1, 1.08], moustache: 0.55, stubble: 0.55,
     livery: { body: 0x151517, roof: 0x4a4d50, inside: 0x6e4c08, bike: 0xd69a0c, seat: 0x2a2a2c, line: 0xf2b61e, petal: 0xd6780c },
     skill: { id: 'grass', rated: { speed: 2, pickup: 3, corners: 5, steady: 3, fruit: 2 }, special: 'Grass cutter', does: 'Grass hardly slows this remork.', grass: 0.3 },

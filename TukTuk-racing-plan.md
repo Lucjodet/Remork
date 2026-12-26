@@ -146,4 +146,4 @@ Phases 0 and 1 do not depend on each other. They answer the two questions that c
 
 **Driver selection (26 December 2026):** built. An arcade-style screen before each race or time trial offers five invented drivers, each with their own clothes and remork colours. The choice changed only the look at first.
 
-**Driver skills (26 December 2026):** built. Five ratings and one special skill set the drivers apart, and each has their own best laps. In simulated laps driven alone, averaged over the three tracks, the five are within 1.7% of each other. Rithy is quickest on Ta Prohm and Visoth on Angkor Thom. As before, a person still has to judge the balance.
+**Driver skills (26 December 2026):** built. Five ratings and one special skill set the drivers apart, and each has their own best laps. In simulated laps driven alone, averaged over the three tracks, the five are within 1.7% of each other. Dara is quickest on Ta Prohm and Visoth on Angkor Thom. As before, a person still has to judge the balance.

@@ -40,13 +40,13 @@ Drifting fills the tip meter quickly and clean driving fills it slowly. Hitting 
 
 ## Drivers
 
-**Race** and **Time trial** first ask who drives: Kosal, Samnang, Rithy, Oddom or Visoth. Left and right choose, Enter starts; with a mouse or a thumb, a second tap on the same portrait starts too. The game remembers the choice. The five are invented people, each with strengths, weaknesses and one special skill:
+**Race** and **Time trial** first ask who drives: Kosal, Sotheara, Dara, Oddom or Visoth. Left and right choose, Enter starts; with a mouse or a thumb, a second tap on the same portrait starts too. The game remembers the choice. The five are invented people, each with strengths, weaknesses and one special skill:
 
 | Driver | Speed | Pickup | Corners | Steady | Fruit | Special skill |
 | --- | --- | --- | --- | --- | --- | --- |
 | Kosal | 3 | 1 | 3 | 5 | 3 | Old hand: recovers from crashes and fruit in half the time |
-| Samnang | 3 | 2 | 3 | 2 | 5 | Crowd favourite: tips fill the boost half as fast again |
-| Rithy | 2 | 3 | 5 | 3 | 2 | Grass cutter: grass hardly slows the remork |
+| Sotheara | 3 | 2 | 3 | 2 | 5 | Crowd favourite: tips fill the boost half as fast again |
+| Dara | 2 | 3 | 5 | 3 | 2 | Grass cutter: grass hardly slows the remork |
 | Oddom | 3 | 5 | 3 | 1 | 3 | Always late: sets off with a full tank of boost |
 | Visoth | 5 | 3 | 1 | 3 | 3 | Long sprint: boost lasts a third longer |
 

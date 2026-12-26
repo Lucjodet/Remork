@@ -19,7 +19,7 @@ export interface Driver {
   slides: boolean // drifts through tight corners
 }
 export const drivers: Driver[] = [
-  { name: 'Dara', color: 0x1c8a5a, corner: 0.98, pace: 1.0, react: 0.12, boost: 0.55, guard: 0, wander: 0.2, slides: false },
+  { name: 'Piseth', color: 0x1c8a5a, corner: 0.98, pace: 1.0, react: 0.12, boost: 0.55, guard: 0, wander: 0.2, slides: false },
   { name: 'Sokha', color: 0x2468c4, corner: 0.95, pace: 1.0, react: 0.3, boost: 0.3, guard: 0.1, wander: 0.5, slides: true },
   { name: 'Bopha', color: 0xc23a86, corner: 0.94, pace: 0.995, react: 0.2, boost: 0.8, guard: 0.1, wander: 0.3, slides: false },
   { name: 'Vuthy', color: 0xe0a51c, corner: 0.86, pace: 1.02, react: 0.05, boost: 0.4, guard: 1, wander: 0.6, slides: false },
