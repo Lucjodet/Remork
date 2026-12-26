@@ -1,10 +1,13 @@
-// Everything is synthesised except two recordings: Khmer boxing music for the
-// race and a band heard at the roadside. The graph is built on any audio
+// Everything is synthesised except two recordings, Khmer boxing music for the
+// race and a band heard at the roadside, and the drivers' shouts. The graph is built on any audio
 // context, which lets the tests render it offline.
 import bandFile from './assets/band.m4a?url'
 import boxingFile from './assets/boxing.m4a?url'
 import { clamp, lerp, max, min, PI, random } from './math'
 import cues from './music.json'
+import shoutFile from './assets/shouts.m4a?url'
+import calls from './shouts.json'
+import type { Voice } from './drivers'
 import type { Surface } from './track'
 
 export interface Heard {
@@ -22,10 +25,10 @@ export interface Heard {
   /** Set in a race, which has music; `countdown` is in seconds. */
   score?: { countdown: number; last: boolean; over: boolean }
 }
-export interface Songs { boxing: AudioBuffer; band: AudioBuffer }
+export interface Songs { boxing: AudioBuffer; band: AudioBuffer; shouts: AudioBuffer }
 export async function recordings(ctx: BaseAudioContext): Promise<Songs> {
-  const [boxing, band] = await Promise.all([boxingFile, bandFile].map(async (f) => ctx.decodeAudioData(await (await fetch(f)).arrayBuffer())))
-  return { boxing, band }
+  const [boxing, band, shouts] = await Promise.all([boxingFile, bandFile, shoutFile].map(async (f) => ctx.decodeAudioData(await (await fetch(f)).arrayBuffer())))
+  return { boxing, band, shouts }
 }
 // Speeds where the four-speed gearbox changes up, m/s.
 const gears = [0, 6, 11.5, 17.5, 40]
@@ -151,7 +154,7 @@ export function mix(ctx: BaseAudioContext) {
     note('triangle', f, at, 0.42, level, out)
     note('sine', f * 3.9, at, 0.09, level * 0.4, out)
   }
-  let nextBird = 0.6, nextKnock = 0
+  let nextBird = 0.6, nextKnock = 0, yelled = 0
 
   // Music. The boxing piece opens with an oboe, and its drums come in on "Go!".
   const music = gain(1), score = gain(0, music), bandPan = ctx.createStereoPanner(), bandGain = gain(0, bandPan)
@@ -189,7 +192,7 @@ export function mix(ctx: BaseAudioContext) {
     }
     const near = band?.near ?? 0
     // One music gives way to the other.
-    ramp(score.gain, 0.45 * (1 - 0.85 * min(1, near * 1.6)), 0.25)
+    ramp(score.gain, 0.45 * (1 - 0.85 * min(1, near * 1.6)) * (ctx.currentTime < yelled ? 0.55 : 1), ctx.currentTime < yelled ? 0.06 : 0.25)
     ramp(bandGain.gain, 1.1 * near ** 1.5, 0.12)
     if (band) ramp(bandPan.pan, band.side * 0.8, 0.1)
   }
@@ -284,6 +287,23 @@ export function mix(ctx: BaseAudioContext) {
       burst(at, 0.09, 650, 0.8, 0.85 * near)
       for (let k = 0; k < 4; k++) burst(at + 0.04 + 0.035 * k + 0.02 * rnd(), 0.05, 1100 + 900 * rnd(), 3, 0.32 * near)
     },
+    /** A driver yelling one of the insults, with the temple walls answering. */
+    shout(line: number, voice: Voice, near: number, side: number) {
+      if (!songs) return
+      const [from, long] = calls[voice.who][line], at = ctx.currentTime + 0.01, pan = ctx.createStereoPanner(), source = ctx.createBufferSource()
+      const direct = gain(near, pan), echo = gain(0.2 * near, pan), delay = ctx.createDelay(0.5)
+      pan.pan.value = side * 0.7
+      pan.connect(out)
+      delay.delayTime.value = 0.17
+      delay.connect(filter('lowpass', 1800, 0.5, echo))
+      source.buffer = songs.shouts
+      source.playbackRate.value = voice.pitch
+      source.connect(direct)
+      source.connect(delay)
+      source.start(at, max(0, from - 0.04), long + 0.12)
+      source.onended = () => setTimeout(() => pan.disconnect(), 400)
+      yelled = at + long / voice.pitch
+    },
     /** A fruit dropped into the basket. */
     restock() {
       const at = ctx.currentTime + 0.01
@@ -345,6 +365,7 @@ export function sound(muted: boolean, tuneful = true) {
     },
     toss: (near: number) => { if (ctx?.state === 'running' && near > 0.02) live!.toss(near) },
     splat: (near: number) => { if (ctx?.state === 'running' && near > 0.02) live!.splat(near) },
+    shout: (line: number, voice: Voice, near: number, side: number) => { if (ctx?.state === 'running' && near > 0.02) live!.shout(line, voice, near, side) },
     restock: () => { if (ctx?.state === 'running') live!.restock() },
     pick: (sure: boolean) => { if (ctx?.state === 'running') live!.pick(sure) },
     boost: () => { if (ctx?.state === 'running') live!.boost() },

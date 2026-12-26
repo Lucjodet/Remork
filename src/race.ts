@@ -58,6 +58,8 @@ export class Race {
   /** Fruit in the air. */
   readonly fruits: Fruit<Racer>[] = []
   news: News[] = []
+  /** Who knocked into whom in the last step. */
+  bumps: [Racer, Racer][] = []
   private readonly chance = random(41)
   private readonly held: number[] = [] // seconds in contact, for each pair
   private knock = -1
@@ -168,6 +170,7 @@ export class Race {
   /** One physics step. Returns the player's lap time when a lap ends. */
   tick(input: Input, dt: number): number | null {
     this.news = []
+    this.bumps = []
     for (const r of this.racers) r.before = { ...r.state }
     if (this.countdown > 0) {
       this.countdown = max(0, this.countdown - dt)
@@ -190,6 +193,7 @@ export class Race {
           this.knock = this.time
           a.hits++
           b.hits++
+          this.bumps.push([a, b])
         }
       }
     if (!this.solo) this.orchard(dt)

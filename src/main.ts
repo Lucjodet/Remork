@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { autopilot } from './autopilot'
 import { stage } from './band'
+import { Banter, insults, type Shout } from './banter'
 import { poll, pressed, read, rumble } from './controls'
 import { credits } from './credits'
 import { detail, light, touch } from './device'
@@ -134,6 +135,7 @@ let called = 4 // last number called before the start
 let since = 0 // seconds since the player finished
 let shown = false // results
 let glee = 0 // seconds the passengers go on celebrating a hit
+let banter = new Banter(race), yell: { shout: Shout; left: number; heard: boolean } | null = null
 
 let leaving = 0 // the pause between choosing a driver and the grid
 function begin(solo: boolean) {
@@ -141,6 +143,8 @@ function begin(solo: boolean) {
   const marks = race.solo && race.me.skill === skill ? race.me.laps.bestMarks : ghost && ghost.time === best ? ghost.marks : null
   race = new Race(tuning, solo, level, solo ? best : null, skill)
   race.me.color = cast[who].color
+  banter = new Banter(race)
+  yell = null
   clearTimeout(leaving)
   leaving = 0
   if (solo) race.me.laps.bestMarks = marks
@@ -518,6 +522,8 @@ function tick() {
   const r = me.state
   if (auto && !race.solo && me.since > 5) race.toss(me)
   fruity()
+  const shout = banter.watch()
+  if (shout) yell = { shout, left: 2.4, heard: false }
   // Put back on the road after getting stuck: bring the camera along.
   if (r !== was) swing = r.heading
   throttle = racing ? input.throttle : 0.4
@@ -573,6 +579,30 @@ function tick() {
     say('Wrong way')
     wrongWay = 0
   }
+}
+/** An insult: the voice once, and a bubble that follows whoever yelled. */
+function yelling(elapsed: number, ear: (o: { x: number; z: number }, reach: number) => { near: number; side: number }) {
+  const bubble = $('shout')
+  if (yell && (yell.left -= elapsed) <= 0) yell = null
+  bubble.classList.toggle('on', !!yell)
+  if (!yell) return
+  const { by, line } = yell.shout, own = by === race.me, { x, z, tow } = by.state, from = ear({ x, z }, 60)
+  if (!yell.heard) {
+    yell.heard = true
+    const [words, meaning] = bubble.children
+    words.textContent = insults[line].km
+    meaning.textContent = `${own ? cast[who].name : by.name}: ${insults[line].en}`
+    bubble.style.setProperty('--own', tint(by.color))
+    audio.shout(line, (own ? cast[who].voice : by.driver?.voice) ?? { who: 0, pitch: 1 }, own ? 0.75 : from.near ** 0.7, own ? 0 : from.side)
+  }
+  // Over a rival's head, but across the player's own carriage, clear of the road.
+  spotted.set(x - (own ? sin(tow) * 2.2 : 0), own ? 1.5 : 3.1, z - (own ? cos(tow) * 2.2 : 0)).project(camera)
+  // Someone behind the camera yells from the edge of the screen, and nobody from under a thumb.
+  const seen = spotted.z < 1 && abs(spotted.x) < 1, half = bubble.offsetWidth / 2 + 12, [left, right] = pad.on ? [0.22, 0.74] : [0, 1]
+  const px = seen ? ((spotted.x + 1) / 2) * innerWidth : own ? innerWidth / 2 : from.side < 0 ? 0 : innerWidth, py = seen ? ((1 - spotted.y) / 2) * innerHeight : innerHeight * (pad.on ? 0.97 : 0.6)
+  bubble.classList.toggle('off', !seen)
+  bubble.classList.toggle('own', own)
+  bubble.style.transform = `translate(${clamp(px, innerWidth * left + half, innerWidth * right - half)}px, ${seen ? clamp(py, innerHeight * 0.3, innerHeight * 0.8) : py}px) translate(-50%, ${own ? 0 : -100}%)`
 }
 /** Pictures, sound and words for whatever the fruit just did. */
 function fruity() {
@@ -805,6 +835,7 @@ function frame(alpha: number, elapsed: number, now: number) {
     t.style.transform = `translate(${((spotted.x + 1) / 2) * innerWidth}px, ${((1 - spotted.y) / 2) * innerHeight}px) translate(-50%, -100%)`
     t.style.opacity = String(clamp((45 - d) / 12, 0, 1))
   })
+  yelling(elapsed, ear)
 
   $('time').textContent = clock(race.solo ? laps.time : me.finish ?? race.time)
   $('speed').textContent = String(Math.round(v * 3.6))
