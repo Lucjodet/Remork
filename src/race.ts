@@ -1,12 +1,13 @@
 // One run on the track: a race against five rivals, or a time trial alone.
 // No drawing and no sound here, so whole races can be tested in a moment.
 import { basket, fly, kinds, knock, launch, mercy, opening, respite, sellers, swing, target, windup, type Fruit } from './fruit'
+import type { Trick } from './jump'
 import { Laps } from './laps'
 import { line } from './line'
 import { atan2, clamp, hypot, max, min, random } from './math'
 import { bump, idle, spawn, speedOf, step, type Input, type Remork } from './remork'
 import { drive, drivers, levels, mind, type Driver, type Level, type Mind } from './rivals'
-import { course, at, length, point, spacing } from './track'
+import { course, at, length, point, spacing, surfaceAt } from './track'
 import { handling, stock, wild, type Skill } from './skills'
 import type { Tuning } from './tuning'
 
@@ -55,6 +56,8 @@ export class Race {
   countdown: number
   time = 0 // since the start
   tips = 0 // dollars from the passengers
+  /** The player's trick on the touchdown step, including misses. */
+  landing: { trick: Trick; tip: number } | null = null
   /** Fruit in the air. */
   readonly fruits: Fruit<Racer>[] = []
   news: News[] = []
@@ -169,6 +172,7 @@ export class Race {
 
   /** One physics step. Returns the player's lap time when a lap ends. */
   tick(input: Input, dt: number): number | null {
+    this.landing = null
     this.news = []
     this.bumps = []
     for (const r of this.racers) r.before = { ...r.state }
@@ -197,9 +201,22 @@ export class Race {
         }
       }
     if (!this.solo) this.orchard(dt)
+    // Judge after all contacts, including a fruit hit on the landing step.
+    for (const { state, before, skill, driver, finish } of this.racers) {
+      const rough = state.impact > 2.5 || state.swerve || state.jack || state.dazed > 0
+      if (state.flight && rough) state.flight.spoiled = true
+      const f = before.flight
+      if (!f?.trick || state.flight || finish !== null) continue
+      const clean = !f.spoiled && !rough && surfaceAt(state.spot) !== 'grass' && surfaceAt(state.towSpot) !== 'grass'
+      const reward = clean ? 0.25 * (skill?.tips ?? 1) : 0
+      if (!driver) this.landing = { trick: f.trick, tip: reward * 3 }
+      state.meter = min(1, state.meter + reward)
+    }
     const { state, before } = this.me
     if (this.me.finish === null) {
-      this.tips = max(0, this.tips + max(0, state.meter - before.meter) * 3 - (state.impact > 2.5 ? 0.06 * state.impact : 0))
+      // Pay for the trick even when the boost tank is full.
+      const earned = this.landing?.tip ?? max(0, state.meter - before.meter) * 3
+      this.tips = max(0, this.tips + earned - (state.impact > 2.5 ? 0.06 * state.impact : 0))
     }
     return done
   }

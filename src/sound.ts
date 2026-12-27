@@ -13,6 +13,7 @@ export interface Heard {
   speed: number // m/s
   throttle: number
   boosting: boolean
+  airborne?: boolean
   slip: number // 0..1, bike tyres
   slide: number // 0..1, carriage tyres
   surface: Surface
@@ -220,9 +221,10 @@ export function mix(ctx: BaseAudioContext) {
       const v = clamp(h.speed / 24, 0, 1.3), stone = h.surface === 'stone'
       ramp(windGain.gain, 0.085 * v * v)
       ramp(wind.frequency, 300 + 900 * v)
-      ramp(roadGain.gain, v * { stone: 0.13, dirt: 0.2, mud: 0.23, grass: 0.2 }[h.surface])
-      ramp(gritGain.gain, v * { stone: 0.006, dirt: 0.05, mud: 0.035, grass: 0.045 }[h.surface] + (stone ? 0 : 0.11 * (h.slip + h.slide) * min(1, v * 2)))
-      const squeal = clamp(0.7 * h.slip + 0.6 * h.slide, 0, 1) * min(1, v * 3)
+      const rolling = h.airborne ? 0 : v
+      ramp(roadGain.gain, rolling * { stone: 0.13, dirt: 0.2, mud: 0.23, grass: 0.2 }[h.surface])
+      ramp(gritGain.gain, rolling * { stone: 0.006, dirt: 0.05, mud: 0.035, grass: 0.045 }[h.surface] + (stone ? 0 : 0.11 * (h.slip + h.slide) * min(1, rolling * 2)))
+      const squeal = clamp(0.7 * h.slip + 0.6 * h.slide, 0, 1) * min(1, rolling * 3)
       ramp(skidGain.gain, stone ? 0.42 * squeal : 0.03 * squeal, 0.04)
       ramp(skid.frequency, 760 + 260 * h.slip + 180 * v)
       ramp(skidHigh.frequency, 1500 + 420 * h.slip + 260 * v)
@@ -234,7 +236,7 @@ export function mix(ctx: BaseAudioContext) {
         for (let k = 0; k < n; k++) note('sine', f * (1 + 0.05 * k), now + 0.03 + k * 0.13, 0.09, 0.3 + 0.4 * rnd(), birds, f * up)
       }
       // Loose carriage fittings knock on rough ground.
-      if (h.speed > 3 && now > nextKnock) {
+      if (!h.airborne && h.speed > 3 && now > nextKnock) {
         nextKnock = now + (stone ? 0.5 : 0.17) * (0.5 + rnd()) / clamp(v + 0.3, 0.3, 1.2)
         burst(now + 0.01, 0.05, 700 + 1400 * rnd(), 5, 0.12 + 0.1 * rnd())
       }

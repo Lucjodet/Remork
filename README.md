@@ -23,6 +23,7 @@ npm run dev
 | --- | --- | --- |
 | Steer, accelerate, brake or reverse | Arrows or WASD | Left stick, RT, LT |
 | Drift (hold while steering) | Space | A or RB |
+| Trick (on the ramp or early in the air) | Space, optionally with ← or → | A or RB, optionally with left or right |
 | Boost | Shift | X or B |
 | Throw fruit (in a race) | F | LB |
 | Passenger view | C | Y |
@@ -37,6 +38,12 @@ npm run dev
 On a phone or tablet, slide your left thumb to steer; the remork accelerates by itself. The right thumb has Throw, Boost, Brake and Drift, and can roll from one to the next. Boost fills with gold as tips come in, and Throw turns gold when a rival is in range. Phones are played sideways. A key or a gamepad hides the touch controls until the next touch.
 
 Drifting fills the tip meter quickly and clean driving fills it slowly. Hitting things, other remorks included, and jackknifing drain it. Menus work with the arrows and Enter, a gamepad or a mouse. The best lap and its ghost are saved in the browser, only on the default handling and never from the autopilot. The same goes for your best finish at each level. Each track keeps its own records, with a best lap for each driver. Choosing another track reloads the page, because only one track's scenery is loaded at a time.
+
+## Jumps
+
+Follow the gold chevron on the map to the red ramp. There’s one per lap, in the North gallery on Bayon Ring, on Royal avenue in Angkor Thom and in the Market at Ta Prohm. Drive up the middle at speed for more airtime, or pass alongside it.
+
+Tap Drift on the ramp or early in the jump. On touchscreens the button changes to **Trick**. Use no steering for a **backflip**, left for a **whip** or right for a **barrel roll**. Release Drift to steer in the air. Each jump allows one trick. Land both the bike and carriage on the road without a hard knock or fruit hit to earn a $0.75 tip and a quarter tank of boost. Sotheara earns half as much again.
 
 ## Drivers
 
@@ -119,6 +126,7 @@ The drivers' shouts (`shouts.m4a`) were made with [VoxPocket](https://huggingfac
 | --- | --- |
 | `src/courses.ts` | The tracks as data: control points, surfaces, sun, obstacles, rival pace |
 | `src/track.ts` | The chosen track's centre line, walls and obstacles. Everything else derives from this |
+| `src/jump.ts`, `src/ramp.ts` | Takeoff, airtime, tricks and the painted ramp |
 | `src/remork.ts` | Bike, carriage and collisions, stepped at 120 Hz with no rendering code |
 | `src/tuning.ts` | Every handling number, its default and slider range |
 | `src/race.ts`, `src/rivals.ts`, `src/line.ts` | Start, positions, finish and tips; how rivals drive; the racing line |

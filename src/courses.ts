@@ -22,6 +22,8 @@ export interface Course {
   pace: number
   /** Towards the sun. Baked buildings carry this light, so a change needs a new bake. */
   sun: [number, number, number]
+  /** Metres from the start to the lip of the jump. */
+  jump: number
   /** Metres along the track where the band plays, and on which side. */
   band: [s: number, side: 1 | -1]
   /** Where the start screen looks from and to, when not from behind the grid. */
@@ -43,6 +45,7 @@ const bayon: Course = {
   // A June morning: the sun stands north of overhead and lights the north and
   // east faces, the two sides the road follows most closely.
   sun: [24, 25, -17],
+  jump: 200,
   band: [266, 1],
   knots: [
     [163, 14, 6, 'stone', 'East approach', 2.6],
@@ -102,6 +105,7 @@ const angkor: Course = {
   // A December morning: a low sun in the south-east lights the outside of the
   // South and East gates.
   sun: [17, 23, 25],
+  jump: 180,
   band: [905, 1],
   lobby: [[12, 2.5, 163], [2.6, 3.7, 145.3]],
   knots: [
@@ -200,6 +204,7 @@ const taprohm: Course = {
   // A June afternoon: the sun stands in the north-west, lights the front of the
   // West Gate and rakes along the north gallery.
   sun: [-20, 25, -16],
+  jump: 224,
   band: [140, 1],
   knots: [
     [14, 113, 5.6, 'dirt', 'South road', 2.6],
