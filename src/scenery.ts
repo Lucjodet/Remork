@@ -6,6 +6,7 @@ import { gate } from './gate'
 import { ground } from './ground'
 import type { Site } from './jungle'
 import { abs, atan2, hypot, PI, random, TAU } from './math'
+import { jumpRamp } from './ramp'
 import { rails } from './rails'
 import { city, ruin } from './courses'
 import { wet } from './moat'
@@ -125,7 +126,7 @@ const stalls = () =>
 
 export function scenery() {
   const group = new T.Group()
-  group.add(ground(), rails(), gate())
+  group.add(ground(), rails(), gate(), jumpRamp())
   const trees = woods()
   return { group, trees, people: people(trees), stalls: stalls() }
 }

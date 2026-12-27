@@ -45,7 +45,7 @@ export function target<R extends Thrower>(me: R, all: R[]): R | null {
 /** The hand of a passenger as they let go; `side` is 1 for the left seat. */
 export function hand(r: Remork, side: number) {
   const a = axle(r)
-  return { x: a.x + cos(r.tow) * 0.7 * side - sin(r.tow) * 0.38, y: 1.78, z: a.z - sin(r.tow) * 0.7 * side - cos(r.tow) * 0.38 }
+  return { x: a.x + cos(r.tow) * 0.7 * side - sin(r.tow) * 0.38, y: r.height + 1.78, z: a.z - sin(r.tow) * 0.7 * side - cos(r.tow) * 0.38 }
 }
 /** Throw so the fruit lands where the target will be if they hold their line. */
 export function launch<R extends Thrower>(by: R, at: R, side: number, kind: number, wideX = 0, wideS = 0): Fruit<R> {
@@ -61,12 +61,12 @@ export function fly<R extends Thrower>(f: Fruit<R>, all: R[], dt: number): R | '
   f.y += f.vy * dt - 0.5 * gravity * dt * dt
   f.z += f.vz * dt
   f.vy -= gravity * dt
-  if (f.y < 2.35)
-    for (const o of all) {
-      if (o === f.by || o.finish !== null) continue
-      const a = axle(o.state)
-      if (hypot(f.x - o.state.x, f.z - o.state.z) < 0.8 && f.y < 1.9 || hypot(f.x - a.x, f.z - a.z) < 1.15) return o
-    }
+  for (const o of all) {
+    const y = f.y - o.state.height
+    if (o === f.by || o.finish !== null || y < 0 || y >= 2.35) continue
+    const a = axle(o.state)
+    if (hypot(f.x - o.state.x, f.z - o.state.z) < 0.8 && y < 1.9 || hypot(f.x - a.x, f.z - a.z) < 1.15) return o
+  }
   return f.y <= 0.08 ? 'ground' : null
 }
 /** Knock a remork off its line, towards the nearer edge of the road. */

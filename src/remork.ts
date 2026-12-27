@@ -2,6 +2,7 @@
 // The bike uses an arcade model. The carriage is a true pendulum: it only
 // feels the hitch acceleration and its own tyres, so swing is not scripted.
 import { abs, atan2, clamp, cos, damp, hypot, lerp, max, min, sign, sin, sqrt, wrap } from './math'
+import { glide, jump, level, onRamp, type Attitude, type Flight, type Trick } from './jump'
 import { locate, obstacles, samples, surfaceAt, surfaces, type Spot } from './track'
 import type { Tuning } from './tuning'
 
@@ -20,7 +21,9 @@ const bikeRadius = 0.5,
   carriageRadius = 0.85
 const rad = Math.PI / 180
 
-export interface Remork {
+export interface Remork extends Attitude {
+  flight: Flight | null
+  queued: Trick | null // tapped on the ramp
   x: number
   z: number
   heading: number // 0 faces +Z (south), positive turns left
@@ -50,7 +53,7 @@ export function spawn(x: number, z: number, heading: number): Remork {
   const ax = x - sin(heading) * (hitchBack + tongue),
     az = z - cos(heading) * (hitchBack + tongue)
   return {
-    x, z, heading, vx: 0, vz: 0, yaw: 0, steer: 0, tow: heading, towYaw: 0, hx: 0, hz: 0,
+    ...level, flight: null, queued: null, x, z, heading, vx: 0, vz: 0, yaw: 0, steer: 0, tow: heading, towYaw: 0, hx: 0, hz: 0,
     drift: 0, driftTime: 0, jack: false, dazed: 0, swerve: 0, boosting: false, meter: 0.35, impact: 0, slide: 0, lean: 0,
     spot: locate(x, z), towSpot: locate(ax, az),
   }
@@ -75,6 +78,26 @@ export function step(r: Remork, input: Input, t: Tuning, dt: number) {
     const gone = r.spot.off * side > samples[r.spot.i].half + 0.4
     r.swerve = gone ? 0 : side * max(0, abs(r.swerve) - dt)
   }
+  const from = r.spot, start = { vx: r.vx, vz: r.vz }
+  const before = speedOf(r) * (r.vx * sin(r.heading) + r.vz * cos(r.heading) < 0 ? -1 : 1)
+  if (r.flight) glide(r, input, dt)
+  else {
+    const trick = onRamp(from) && input.drift
+    drive(r, trick ? { ...input, steer: 0, drift: false } : input, t, dt)
+  }
+  collide(r)
+  jump(r, from, input, dt, hitchBack + tongue)
+
+  const fx = sin(r.heading), fz = cos(r.heading)
+  r.hx = r.vx - hitchBack * r.yaw * fz
+  r.hz = r.vz + hitchBack * r.yaw * fx
+  const felt = ((r.vx - start.vx) * fz - (r.vz - start.vz) * fx) / dt
+  r.lean += (clamp(felt, -25, 25) - r.lean) * damp(7, dt)
+  if (r.impact > 2.5) r.meter = max(0, r.meter - 0.035 * r.impact)
+  return before
+}
+
+function drive(r: Remork, input: Input, t: Tuning, dt: number) {
   const under = surfaceAt(r.spot), ground = surfaces[under], drag = ground.drag * (under === 'grass' ? t.grass : 1)
   const towGround = surfaces[surfaceAt(r.towSpot)]
   // Keys are on or off, so ease the bars. They centre faster than they turn.
@@ -85,8 +108,6 @@ export function step(r: Remork, input: Input, t: Tuning, dt: number) {
   let fx = sin(r.heading),
     fz = cos(r.heading)
   let ahead = r.vx * fx + r.vz * fz
-  const before = speed * (ahead < 0 ? -1 : 1)
-  const start = { vx: r.vx, vz: r.vz }
 
   // Boost and the tip meter
   r.boosting = input.boost && r.meter > 0 && !r.jack && ahead > 2
@@ -200,17 +221,6 @@ export function step(r: Remork, input: Input, t: Tuning, dt: number) {
     r.towYaw -= bend * 26 * dt
     if (abs(bend) < 28 * rad || v < 3) r.jack = false
   }
-
-  collide(r)
-
-  fx = sin(r.heading)
-  fz = cos(r.heading)
-  r.hx = r.vx - hitchBack * r.yaw * fz
-  r.hz = r.vz + hitchBack * r.yaw * fx
-  const felt = ((r.vx - start.vx) * fz - (r.vz - start.vz) * fx) / dt
-  r.lean += (clamp(felt, -25, 25) - r.lean) * damp(7, dt)
-  if (r.impact > 2.5) r.meter = max(0, r.meter - 0.035 * r.impact)
-  return before
 }
 
 function collide(r: Remork) {
@@ -315,7 +325,7 @@ const parts = (r: Remork) => {
 }
 /** Returns how hard they hit, or -1 when they do not touch. */
 export function bump(a: Remork, b: Remork, solid = true): number {
-  if (abs(a.x - b.x) + abs(a.z - b.z) > 11) return -1
+  if (abs(a.height - b.height) > 2.1 || abs(a.x - b.x) + abs(a.z - b.z) > 11) return -1
   let hard = -1
   for (let i = 0; i < 5; i++)
     for (let j = 0; j < 5; j++) {

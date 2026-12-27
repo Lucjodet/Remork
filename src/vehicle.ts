@@ -5,6 +5,7 @@ import * as T from 'three'
 import { light } from './device'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { abs, clamp, cos, damp, max, min, PI, sin } from './math'
+import type { Attitude } from './jump'
 import { hitchBack, tongue } from './remork'
 import { cast, type Livery, type Look } from './drivers'
 import { clothed, dress, person, places, throwing, type People } from './people'
@@ -435,20 +436,30 @@ export function chassis(kit: Finishes, panel: T.Material | null, grounded = true
   const { fork, front, rear } = motorbike(roll, kit), { body, wheels } = carriage(tow, kit, panel)
   tow.position.z = -hitchBack
   settle(root, [rear, front, ...wheels], !!panel)
+  const shadows: T.Group[] = []
   if (grounded) for (const [parent, w, d, z] of [[bike, 0.75, 2.1, 0], [tow, 2.5, 3.1, -tongue + 0.05]] as const) {
     const m = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-PI / 2), contact)
     m.position.set(0, 0.045, z)
-    parent.add(m)
+    const shadow = new T.Group()
+    shadow.add(m)
+    parent.add(shadow)
+    shadows.push(shadow)
   }
   return {
     root, roll, tow, body, fork, rolling: [rear, front, ...wheels],
     pose(view: Pose, dt: number, m: ReturnType<typeof motion>) {
       m.clock += dt
       m.turned += view.ahead * dt
-      bike.position.set(view.x, 0, view.z)
-      bike.rotation.y = view.heading
-      tow.position.set(view.x - sin(view.heading) * hitchBack, 0, view.z - cos(view.heading) * hitchBack)
-      tow.rotation.y = view.tow
+      // Turn the whole rig about its centre of mass, keeping the hitch joined.
+      const back = (hitchBack + tongue) / 2, height = view.height ?? 0
+      root.position.set(view.x - sin(view.heading) * back, height + hitchY, view.z - cos(view.heading) * back)
+      root.rotation.set(view.pitch ?? 0, view.heading + (view.twist ?? 0), view.bank ?? 0, 'YXZ')
+      bike.position.set(0, -hitchY, back)
+      tow.position.set(0, -hitchY, back - hitchBack)
+      tow.rotation.y = view.tow - view.heading
+      // Contact patches disappear as the wheels leave the road. Scale also
+      // works for the instanced rivals, which only copy the world matrices.
+      for (const shadow of shadows) shadow.scale.setScalar(max(0, 1 - height * 5))
       for (const w of [rear, front]) w.rotation.x = m.turned / wheelR
       for (const w of wheels) w.rotation.x = m.turned / cartR
       fork.rotation.y = view.steer * 0.42
@@ -577,7 +588,7 @@ export function vehicle(look?: { people: People; shine: T.Texture }) {
     },
   }
 }
-export interface Pose {
+export interface Pose extends Partial<Attitude> {
   x: number
   z: number
   heading: number

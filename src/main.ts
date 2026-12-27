@@ -2,7 +2,7 @@ import * as T from 'three'
 import { autopilot } from './autopilot'
 import { stage } from './band'
 import { Banter, insults, type Shout } from './banter'
-import { poll, pressed, read, rumble } from './controls'
+import { driftKey, poll, pressed, read, rumble } from './controls'
 import { credits } from './credits'
 import { detail, light, touch } from './device'
 import { cast, driverKey } from './drivers'
@@ -11,6 +11,7 @@ import { fleet } from './fleet'
 import { basket, kinds, opening, windup } from './fruit'
 import { pack, replay, Tape, unpack, type Lap } from './ghost'
 import { abs, atan2, clamp, cos, damp, hypot, lerp, lerpAngle, max, min, PI, sin, wrap } from './math'
+import { between, canTrick, onRamp } from './jump'
 import { menu } from './menu'
 import { juice, orchard } from './orchard'
 import { file } from './library'
@@ -207,6 +208,24 @@ function larder(left: number, name: string) {
   $('pad-fruit').classList.toggle('aim', left > 0 && !!name)
   $('fruit-label').textContent = !left ? 'Empty · pass a stall' : name ? `F to throw at ${name}` : 'Fruit · F to throw'
 }
+/** Show the controls on approach and keep the remaining airtime in view. */
+function jumpCue() {
+  const { state: r, finish } = race.me, f = r.flight
+  const cue = $('jump'), distance = course.jump - r.spot.s
+  const p = samples[r.spot.i]
+  const near = distance > 0 && distance < 48 && r.vx * p.tx + r.vz * p.tz > 3
+  const ready = f ? canTrick(f) : onRamp(r.spot)
+  const button = $('pad-drift'), label = ready ? 'Trick' : 'Drift'
+  if (button.textContent !== label) button.textContent = label
+  cue.hidden = finish !== null || (!f && !near)
+  if (cue.hidden) return
+  $('jump-label').textContent = f ? f.trick ?? 'Airborne' : r.queued ?? `Jump · ${Math.ceil(distance)} m`
+  const moves = $('jump-moves')
+  if (f && !ready) moves.textContent = `${f.time.toFixed(1)} s in the air`
+  else if (r.queued) moves.textContent = 'Ready for takeoff'
+  else moves.textContent = `${pad.on ? label : driftKey()} ${ready ? 'now' : 'on ramp'} · ← Whip / Backflip / Roll →`
+  $('jump-bar').style.transform = `scaleX(${f ? 1 - f.time / f.duration : 1})`
+}
 function showDelta() {
   const { laps } = race.me
   const d = $('delta')
@@ -308,6 +327,21 @@ function drawMap() {
     map.arc(...mapAt(x, z), r, 0, 7)
     map.fill()
   }
+  const ramp = point(course.jump)
+  map.save()
+  map.translate(...mapAt(ramp.x, ramp.z))
+  map.rotate(-facing(course.jump))
+  map.beginPath()
+  map.moveTo(-8, -6)
+  map.lineTo(0, 3)
+  map.lineTo(8, -6)
+  map.strokeStyle = '#642317'
+  map.lineWidth = 10
+  map.stroke()
+  map.strokeStyle = '#ffd46f'
+  map.lineWidth = 5
+  map.stroke()
+  map.restore()
   dot(samples[0].x, samples[0].z, 5, '#201a14')
   const { state, laps } = race.me
   const past = race.solo && haunted && ghost && laps.lap ? replay(ghost, laps.time) : null
@@ -563,6 +597,24 @@ function tick() {
   if (race.solo && laps.lap) tape.record(laps.time, r)
   if (r.boosting && rested) audio.boost()
   rested = !r.boosting
+  if (me.before.flight && !r.flight) {
+    const a = axle(r)
+    for (let i = 0; i < 10; i++) {
+      const side = i % 2 ? 0.8 : -0.8
+      fx.puff(a.x + cos(r.tow) * side, a.z - sin(r.tow) * side, dustColor[surfaceAt(r.towSpot)], r.vx, r.vz)
+    }
+    shake = max(shake, 0.22)
+    rumble(3)
+    audio.hit(3)
+    if (race.landing) {
+      const { trick, tip } = race.landing
+      say(tip ? `${trick}  +$${tip.toFixed(2)}` : 'Rough landing', 1.4)
+      if (tip) {
+        glee = 1
+        audio.restock()
+      }
+    }
+  }
   if (r.jack && !wasJack) say('Jackknife!')
   if (r.impact > 2.5) {
     audio.hit(r.impact)
@@ -596,7 +648,7 @@ function yelling(elapsed: number, ear: (o: { x: number; z: number }, reach: numb
     audio.shout(line, banter.voice(by), own ? 0.75 : from.near ** 0.7, own ? 0 : from.side)
   }
   // Over a rival's head, but across the player's own carriage, clear of the road.
-  spotted.set(x - (own ? sin(tow) * 2.2 : 0), own ? 1.5 : 3.1, z - (own ? cos(tow) * 2.2 : 0)).project(camera)
+  spotted.set(x - (own ? sin(tow) * 2.2 : 0), by.state.height + (own ? 1.5 : 3.1), z - (own ? cos(tow) * 2.2 : 0)).project(camera)
   // Someone behind the camera yells from the edge of the screen, and nobody from under a thumb.
   const seen = spotted.z < 1 && abs(spotted.x) < 1, half = bubble.offsetWidth / 2 + 12, [left, right] = pad.on ? [0.22, 0.74] : [0, 1]
   const px = seen ? ((spotted.x + 1) / 2) * innerWidth : own ? innerWidth / 2 : from.side < 0 ? 0 : innerWidth, py = seen ? ((1 - spotted.y) / 2) * innerHeight : innerHeight * (pad.on ? 0.97 : 0.6)
@@ -668,9 +720,13 @@ function finished() {
 function dusty(r: Racer['state']) {
   for (const { state: o } of race.rivals) {
     const v = speedOf(o), kind = surfaceAt(o.towSpot)
-    if (v < 5 || abs(o.x - r.x) + abs(o.z - r.z) > 60 || Math.random() > dt * v * (o.drift ? 2 : kind === 'stone' ? 0.1 : 0.9)) continue
+    if (o.height || v < 5 || abs(o.x - r.x) + abs(o.z - r.z) > 60 || Math.random() > dt * v * (o.drift ? 2 : kind === 'stone' ? 0.1 : 0.9)) continue
     const a = axle(o), side = Math.random() < 0.5 ? 0.8 : -0.8
     fx.puff(a.x + cos(o.tow) * side, a.z - sin(o.tow) * side, dustColor[kind], o.vx, o.vz, 1.1, 0.8)
+  }
+  if (r.height) {
+    for (let i = 0; i < 3; i++) fx.mark(i, 0, 0, 0, false)
+    return
   }
   const v = speedOf(r),
     a = axle(r)
@@ -699,6 +755,7 @@ const eye = new T.Vector3(),
 /** A racer between two physics steps. */
 function posed({ state: r, before, finish, since, side }: Racer, alpha: number): Pose {
   return {
+    ...between(before, r, alpha),
     x: lerp(before.x, r.x, alpha),
     z: lerp(before.z, r.z, alpha),
     heading: lerpAngle(before.heading, r.heading, alpha),
@@ -706,8 +763,8 @@ function posed({ state: r, before, finish, since, side }: Racer, alpha: number):
     steer: r.steer,
     lean: r.lean,
     ahead: r.vx * sin(r.heading) + r.vz * cos(r.heading),
-    rough: { stone: 0.6, dirt: 1.3, mud: 1.6, grass: 2 }[surfaceAt(r.towSpot)],
-    thrill: r.boosting || (r.drift && r.driftTime > 0.35) || finish !== null ? 1 : 0,
+    rough: r.height ? 0 : { stone: 0.6, dirt: 1.3, mud: 1.6, grass: 2 }[surfaceAt(r.towSpot)],
+    thrill: r.flight?.trick || r.boosting || (r.drift && r.driftTime > 0.35) || finish !== null ? 1 : 0,
     since: since + alpha * dt, side,
   }
 }
@@ -749,7 +806,7 @@ function frame(alpha: number, elapsed: number, now: number) {
     others: heard.slice(0, 2),
     band: ear(stage, 75),
     score: race.solo || lobby || showroom ? undefined : { countdown: race.countdown, last: laps.lap === lapsToRun, over: me.finish !== null },
-    speed: v, throttle, boosting: r.boosting, surface: surfaceAt(r.towSpot),
+    speed: v, throttle, airborne: !!r.flight, boosting: r.boosting, surface: surfaceAt(r.towSpot),
     slip: clamp((slipping - 0.12) * 2.2, 0, 1), slide: clamp((abs(r.slide) - 2.6) / 6, 0, 1),
     jungle: samples[r.spot.i].surface === 'stone' ? 0.25 : 1,
   })
@@ -757,7 +814,7 @@ function frame(alpha: number, elapsed: number, now: number) {
   swing = lerpAngle(swing, lerpAngle(pose.heading, course, 0.55), damp(5.2, elapsed))
   shake = Math.max(0, shake - elapsed * 2.6)
   const jolt = () => (Math.random() - 0.5) * 0.35 * shake
-  const over = me.finish !== null, inside = ride && !over && !lobby && !showroom
+  const over = me.finish !== null, inside = ride && !r.flight?.trick && !over && !lobby && !showroom
   cart.seat.visible = !inside
   if (showroom) {
     // Round the front of the player's remork, from the middle of the road, with
@@ -788,10 +845,11 @@ function frame(alpha: number, elapsed: number, now: number) {
     cart.seat.localToWorld(gaze.set(0.75, 0.1, 9))
     gaze.lerp(new T.Vector3(pose.x + sin(swing) * 14, 1, pose.z + cos(swing) * 14), 0.45)
   } else {
-    const back = 8.3 + v * 0.03,
+    const lift = pose.height ?? 0
+    const back = 8.3 + v * 0.03 + lift * 0.38,
       into = swing + clamp(r.yaw * 0.1, -0.16, 0.16)
-    eye.set(pose.x - sin(swing) * back, 3.15 + v * 0.012, pose.z - cos(swing) * back)
-    gaze.set(pose.x + sin(into) * 6, 1.25, pose.z + cos(into) * 6)
+    eye.set(pose.x - sin(swing) * back, 3.15 + v * 0.012 + lift * 0.61, pose.z - cos(swing) * back)
+    gaze.set(pose.x + sin(into) * 6, 1.25 + lift * 0.7, pose.z + cos(into) * 6)
   }
   camera.position.set(eye.x + jolt(), eye.y + jolt(), eye.z + jolt())
   camera.lookAt(gaze)
@@ -828,7 +886,7 @@ function frame(alpha: number, elapsed: number, now: number) {
   larder(me.fruit, mark?.name ?? '')
   others.forEach((o, i) => {
     const d = hypot(o.x - camera.position.x, o.z - camera.position.z), t = tags[i]
-    spotted.set(o.x - sin(o.tow) * 1.5, 2.75, o.z - cos(o.tow) * 1.5).project(camera)
+    spotted.set(o.x - sin(o.tow) * 1.5, (o.height ?? 0) + 2.75, o.z - cos(o.tow) * 1.5).project(camera)
     t.hidden = d > 45 || spotted.z > 1 || abs(spotted.x) > 1.05 || over
     if (t.hidden) return
     t.classList.toggle('aim', race.rivals[i] === mark && me.fruit > 0)
@@ -836,6 +894,7 @@ function frame(alpha: number, elapsed: number, now: number) {
     t.style.opacity = String(clamp((45 - d) / 12, 0, 1))
   })
   yelling(elapsed, ear)
+  jumpCue()
 
   $('time').textContent = clock(race.solo ? laps.time : me.finish ?? race.time)
   $('speed').textContent = String(Math.round(v * 3.6))

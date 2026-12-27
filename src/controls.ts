@@ -17,6 +17,7 @@ addEventListener('keyup', (e) => keys.delete(e.code))
 addEventListener('blur', () => keys.clear())
 
 const find = () => navigator.getGamepads?.().find((p) => p?.connected && p.mapping === 'standard')
+export const driftKey = () => find() ? 'A or RB' : 'Space'
 const held: Record<string, boolean> = {}
 /** Turn gamepad buttons into commands. Call once per frame, also in menus. */
 export function poll() {
