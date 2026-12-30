@@ -2,7 +2,7 @@
 
 **[Play it in the browser](https://lucjodet.github.io/Remork/)** (computer, tablet or phone; about 23 MB to load)
 
-A tuk-tuk racing game in the temples of Angkor, built up to the second track of phase 4 in the [game plan](TukTuk-racing-plan.md): three-lap races against five rivals at three levels, and a time trial against the ghost of your best lap, on three tracks. In a race, your passengers throw fruit at the rivals, and theirs throw back.
+A tuk-tuk racing game in the temples of Angkor, built up to the second track of phase 4 in the [game plan](TukTuk-racing-plan.md): three-lap races against five rivals at three levels, a split screen for two players, and a time trial against the ghost of your best lap, on three tracks. In a race, your passengers throw fruit at the rivals, and theirs throw back.
 
 | Track | Length | Character |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ npm install
 npm run dev
 ```
 
-`npm run build` writes `dist/index.html`, a single file that opens from disk. Every push to `main` tests, builds and publishes it (`.github/workflows/pages.yml`). `npm test` checks the track, the physics, the ghost, ten autopilot laps and whole races at every level, fruit included. Add `?auto` to the address to watch the autopilot in a time trial, or `?auto=race` to watch a race. `?track=bayon`, `?track=angkor` or `?track=taprohm` opens a track directly.
+`npm run build` writes `dist/index.html`, a single file that opens from disk. Every push to `main` tests, builds and publishes it (`.github/workflows/pages.yml`). `npm test` checks the track, the physics, the ghost, ten autopilot laps and whole races at every level, fruit included. Add `?auto` to the address to watch the autopilot in a time trial, `?auto=race` to watch a race, or `?auto=two` to watch one on a split screen. `?track=bayon`, `?track=angkor` or `?track=taprohm` opens a track directly.
 
 ## Title and start screen
 
@@ -44,6 +44,23 @@ The build puts the script at the end of the page (`vite.config.ts`), so the load
 On a phone or tablet, slide your left thumb to steer; the remork accelerates by itself. The right thumb has Throw, Boost, Brake and Drift, and can roll from one to the next. Boost fills with gold as tips come in, and Throw turns gold when a rival is in range. Phones are played sideways. A key or a gamepad hides the touch controls until the next touch.
 
 Drifting fills the tip meter quickly and clean driving fills it slowly. Hitting things, other remorks included, and jackknifing drain it. Menus work with the arrows and Enter, a gamepad or a mouse. The best lap and its ghost are saved in the browser, only on the default handling and never from the autopilot. The same goes for your best finish at each level. Each track keeps its own records, with a best lap for each driver. Choosing another track reloads the page, because only one track's scenery is loaded at a time.
+
+## Two players
+
+**Two players** on the start screen splits the screen down the middle. Each player chooses a driver, not the same one twice, and four rivals fill the rest of the grid. The players start last, side by side, and can throw fruit at each other. The results come up once both have finished.
+
+| Action | Player 1, left | Player 2, right |
+| --- | --- | --- |
+| Steer, accelerate, brake or reverse | WASD | Arrows |
+| Drift, trick | Space | Enter |
+| Boost | Left Shift | / |
+| Throw fruit | F | . |
+| Passenger view | C | K |
+| Back on the road | R | L |
+
+With one gamepad connected, player 2 can use it and player 1 keeps the keyboard. With two, each player has one. The keys keep working as well. Some keyboards miss a key when many are held at once; a gamepad avoids that. Restart is only on the pause screen, and two-player races do not count towards your best finishes. The mode is hidden while touch controls are in use.
+
+Both halves draw the full picture, so a split screen costs about twice the triangles of a race alone. `Race` takes any number of players and one set of controls for each, with no drawing or keyboard in it.
 
 ## Jumps
 
@@ -156,6 +173,7 @@ The drivers' shouts (`shouts.m4a`) were made with [VoxPocket](https://huggingfac
 | `src/jungle.ts`, `src/roadside.ts` | Trees, stalls and people, with detail by distance |
 | `src/device.ts`, `src/touch.ts` | Which picture a device gets; steering and buttons for thumbs |
 | `src/block.ts` | One stone block, rounded on computers and plain on phones |
+| `src/hud.ts` | Everything written over the picture, once for each player |
 | `src/main.ts`, `src/controls.ts`, `src/menu.ts`, `src/panel.ts`, `src/credits.ts` | Loop, camera, HUD, input, screens, sliders, credits |
 | `tools/bake/` | Asset step |
 | `tools/telemetry.test.ts` | Prints handling traces and compares driving styles |

@@ -107,7 +107,11 @@ export function fleet({ people, shine }: { people: People; shine: T.Texture }, c
         arm.palm(palms[i])
         for (const { nodes, mesh } of parts) nodes.forEach((n, k) => mesh.setMatrixAt(i * nodes.length + k, n.matrixWorld))
       })
-      for (const { mesh } of parts) mesh.instanceMatrix.needsUpdate = true
+      for (const { nodes, mesh } of parts) {
+        // A second player leaves one rival fewer.
+        mesh.count = poses.length * nodes.length
+        mesh.instanceMatrix.needsUpdate = true
+      }
     },
   }
 }

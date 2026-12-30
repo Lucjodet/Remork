@@ -79,7 +79,7 @@ export function touchpad(root: HTMLElement, send: (code: string) => void) {
   // No scrolling, zooming or long-press menus while driving.
   root.addEventListener('touchstart', (e) => e.cancelable && e.preventDefault(), { passive: false })
   root.addEventListener('contextmenu', (e) => e.preventDefault())
-  addEventListener('pointerdown', (e) => e.pointerType === 'touch' && !pad.on && show(true), true)
+  addEventListener('pointerdown', (e) => e.pointerType === 'touch' && !pad.on && !('split' in document.body.dataset) && show(true), true)
   addEventListener('keydown', () => pad.on && show(false))
   return { release }
 }

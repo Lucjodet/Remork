@@ -8,7 +8,7 @@ import clips from './shouts.json'
 export interface Shout { by: Racer; at: Racer; line: number }
 export { insults }
 
-const earshot = 40, breath = 6 // metres from the player; seconds between any two shouts
+const earshot = 40, breath = 6 // metres from a player; seconds between any two shouts
 const again = 13 // seconds before the same driver yells once more
 const wait = 0.35 // to draw breath
 const odds = { pass: 0.55, bump: 0.8, fruit: 0.85 }
@@ -22,8 +22,10 @@ export class Banter {
   private next = 4 // the start is too crowded to mean anything
   private due: { shout: Shout; at: number } | null = null
 
-  /** `mine` is the voice of the player's driver. */
-  constructor(private readonly race: Race, private readonly mine: number) {}
+  private readonly mine: number[]
+
+  /** `mine` are the voices of the players' drivers. */
+  constructor(private readonly race: Race, ...mine: number[]) { this.mine = mine }
 
   /** Call after each step of the race. */
   watch(): Shout | null {
@@ -42,7 +44,7 @@ export class Banter {
     return shout
   }
 
-  voice(of: Racer): number { return of.driver?.voice ?? this.mine }
+  voice(of: Racer): number { return of.driver?.voice ?? this.mine[this.race.players.indexOf(of)] }
 
   private passes() {
     const { racers } = this.race
@@ -63,9 +65,9 @@ export class Banter {
   }
 
   private provoke(why: Reason, by: Racer, at: Racer) {
-    const { race } = this, { me } = race, now = race.time
-    if (now < this.next || this.due || me.finish !== null || by.finish !== null || at.finish !== null) return
-    if (now - (this.last.get(by) ?? -Infinity) < again || hypot(by.state.x - me.state.x, by.state.z - me.state.z) > earshot) return
+    const { race } = this, now = race.time
+    if (now < this.next || this.due || race.over || by.finish !== null || at.finish !== null) return
+    if (now - (this.last.get(by) ?? -Infinity) < again || race.players.every((p) => hypot(by.state.x - p.state.x, by.state.z - p.state.z) > earshot)) return
     if (this.chance() > odds[why]) return
     const fits = insults.flatMap((l, i) => (l.when === why && clips[this.voice(by)][i] ? [i] : []))
     // Not the same one twice in a row, unless this voice has no other.
