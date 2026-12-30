@@ -3,7 +3,7 @@ name: Publish the game
 
 on:
   push:
-    branches: [main, github-pages]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
