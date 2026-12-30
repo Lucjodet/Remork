@@ -310,6 +310,85 @@ body:not([data-mode='race']) #pad-fruit { visibility: hidden; }
 }
 @media (prefers-reduced-motion: reduce) { #menu :is([data-screen='pause'], [data-screen='results'], [data-screen='help']) > :is(h2, button, button:focus) { animation: none; } }
 
+/* The race itself, the credits and the last few panels, in the same style. */
+#hud { background: linear-gradient(rgb(32 12 32 / 0.6), transparent 24%, transparent 74%, rgb(32 12 32 / 0.5)); text-shadow: 0 1px 5px rgb(20 12 24 / 0.7); }
+#rank { font: var(--arcade); font-size: 40px; text-transform: uppercase; color: #ffd84a; text-shadow: 0 2px 0 #e0531f, 0 4px 0 #a3222a, 0 6px 0 #3a0f24; }
+[data-mode='race'] #rank { font-size: 84px; line-height: 0.9; }
+#rank sup { font-size: 0.42em; line-height: 0; margin-left: 3px; }
+#rank small { font: inherit; font-size: 24px; color: #fff6e2; text-shadow: 0 2px 0 #3a0f24; }
+#place { font: var(--arcade); font-size: 18px; text-transform: uppercase; }
+#hud header #place { margin-top: 12px; }
+#board { width: 216px; margin: 14px 0 0 4px; padding: 0; background: none; border-radius: 0; }
+#board li { margin-top: 3px; padding: 4px 10px; border-left: 4px solid rgb(255 246 226 / 0.6); transform: skewX(-9deg); background: rgb(20 12 24 / 0.72); }
+#board li.me { border-color: #c4262e; background: #ffd84a; color: #2a0f1c; }
+#laps dl { margin-top: 2px; }
+.time { font: var(--arcade); font-size: 50px; font-variant-numeric: tabular-nums; }
+.delta { font: var(--arcade); font-size: 24px; font-variant-numeric: tabular-nums; }
+#laps dt { font: var(--arcade); font-size: 17px; line-height: 1.25; text-transform: uppercase; color: #ffd84a; }
+#dash p { font: var(--arcade); font-size: 22px; text-transform: uppercase; }
+#speed { font: var(--arcade); font-size: 84px; line-height: 0.85; font-variant-numeric: tabular-nums; }
+#meter { position: relative; height: 18px; padding: 2px; border: 2px solid #fff6e2; border-radius: 2px; transform: skewX(-14deg); background: rgb(20 12 24 / 0.72); }
+#meter i { border-radius: 0; background: #ffd84a; }
+#meter.on { border-color: #ffd84a; }
+/* Five parts, like a driver's ratings. */
+#meter::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(20% - 3px), rgb(20 12 24 / 0.9) calc(20% - 3px) 20%); }
+#dash small, #basket small { font-size: 14px; font-weight: 600; }
+#basket { bottom: 172px; }
+#jump { padding: 7px 24px 12px; border: 2px solid #fff6e2; border-radius: 3px; transform: translateX(-50%) skewX(-9deg); background: rgb(20 12 24 / 0.8); font-weight: 600; }
+#jump b { font: var(--arcade); font-size: 1.7em; font-variant-numeric: tabular-nums; text-transform: uppercase; color: #ffd84a; }
+#jump-bar { height: 5px; background: #ffd84a; }
+#notice { font: var(--arcade); font-size: clamp(34px, min(7.5vh, 4.2vw), 72px); line-height: 1.15; text-transform: uppercase; color: #fff; -webkit-text-stroke: 0.12em #a3222a; paint-order: stroke fill; text-shadow: 0 5px 0 rgb(58 15 36 / 0.9); }
+#tags span { border-radius: 2px; background: rgb(20 12 24 / 0.72); font: var(--arcade); font-size: 16px; line-height: 1.2; text-transform: uppercase; }
+#tags span.aim { background: #ffd84a; color: #2a0f1c; box-shadow: 0 0 0 2px #2a0f1c; }
+#shout { border-radius: 6px; color: #2a0f1c; }
+#touch button { font: var(--arcade); font-size: 18px; text-transform: uppercase; background: rgb(20 12 24 / 0.5); }
+#touch button.on { border-color: #ffd84a; background: rgb(255 216 74 / 0.42); }
+#pad-boost::before { background: rgb(240 160 30 / 0.8); }
+#stick { background: rgb(20 12 24 / 0.3); }
+#stick.on i { background: #ffd84a; }
+#touch #pad-fruit.aim { background: #ffd84a; color: #2a0f1c; }
+[data-touch] #place, [data-touch] #hud header #place { margin-top: 4px; }
+[data-touch] #rank { font-size: 30px; }
+[data-touch][data-mode='race'] #rank { font-size: 52px; }
+[data-touch] #rank small { font-size: 17px; }
+[data-touch] .time { font-size: 32px; }
+[data-touch] #laps :is(dl, .delta) { font-size: 16px; }
+[data-touch] #dash p { font-size: 15px; }
+[data-touch] #speed { font-size: 38px; }
+[data-touch] #notice { font-size: clamp(22px, 3.9vw, 44px); }
+[data-touch] #jump { top: max(15%, 70px); }
+/* Words under the jump sign, not over it. */
+[data-touch] #jump:not([hidden]) ~ #notice { top: calc(max(15%, 70px) + 70px); }
+[data-touch] #map { top: 68px; }
+[data-touch] #tags span { font-size: 13px; }
+[data-touch] #jump { padding: 4px 16px 8px; }
+
+#credits { padding: 26px 34px 24px; border: 3px solid #fff6e2; border-radius: 4px; background: radial-gradient(rgb(255 216 74 / 0.05) 24%, transparent 26%) 0 0 / 14px 14px, linear-gradient(#4a1430, #20101f 60%); box-shadow: 0 0 0 100vmax rgb(20 12 24 / 0.72); }
+#credits h2 { font: var(--arcade); font-size: clamp(34px, 7vh, 60px); text-transform: uppercase; color: #ffd84a; text-shadow: 0 2px 0 #e0531f, 0 4px 0 #a3222a, 0 6px 0 #3a0f24; }
+#credits h2 + p { margin-top: 6px; }
+#credits > p { padding-left: 14px; border-left: 5px solid #c4262e; }
+#credits > div:not(.actions) { padding: 0 14px 10px; background: rgb(20 12 24 / 0.55); }
+#credits h3 { font: var(--arcade); font-size: 19px; text-transform: uppercase; color: #ffd84a; }
+#credits a { text-decoration-color: rgb(255 216 74 / 0.7); text-underline-offset: 2px; }
+#credits a:hover { color: #ffd84a; }
+#credits .actions button { flex: none; width: 236px; height: 52px; margin: 2px 0 0 4px; border: 3px solid #fff6e2; border-radius: 4px; transform: skewX(-9deg); background: #c4262e; font: var(--arcade); font-size: 24px; text-transform: uppercase; color: #fff; }
+#credits .actions button:is(:hover, :focus) { background: #ffd84a; color: #2a0f1c; }
+/* On a phone the whole text scrolls, not only the names. */
+@media (max-height: 560px) {
+  #credits { inset-block: 10px; gap: 8px; width: min(760px, calc(100vw - 40px)); padding: 14px 20px 0; overflow: auto; font-size: 13px; }
+  #credits h2 { font-size: 30px; }
+  #credits > div:not(.actions) { flex: none; overflow: visible; }
+  #credits .actions { position: sticky; bottom: 0; margin: 0 -20px; padding: 8px 20px 10px; background: #20101f; }
+  #credits .actions button { height: 44px; font-size: 19px; }
+}
+#tune { border: 3px solid #fff6e2; border-radius: 4px; background: rgb(32 16 31 / 0.93); }
+#tune h2 { font: var(--arcade); font-size: 28px; text-transform: uppercase; color: #ffd84a; }
+#tune input { accent-color: #ffd84a; }
+@media (orientation: portrait) and (max-width: 700px) {
+  [data-touch] #turn { background: linear-gradient(#5c1738, #20101f 70%); font: var(--arcade); font-size: 28px; text-transform: uppercase; color: #fff6e2; }
+  #turn svg { color: #ffd84a; }
+}
+
 /* Choosing a driver, the way arcade machines do it. */
 #menu:has(> [data-screen='drivers']:not([hidden])) { padding: 0; overflow: hidden; background: linear-gradient(100deg, rgb(20 12 24 / 0.82), rgb(20 12 24 / 0.35) 34%, transparent 52%), linear-gradient(transparent 52%, rgb(20 12 24 / 0.88) 86%); }
 #menu section[data-screen='drivers'] { --edge: clamp(24px, 4.5vw, 72px); position: absolute; inset: 0; width: auto; margin: 0; display: block; }
