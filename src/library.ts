@@ -90,19 +90,20 @@ export async function loadCrowd(renderer: T.WebGLRenderer) {
 }
 /** The driver and passengers, in movable pieces at three levels of detail. */
 export async function loadRiders(renderer: T.WebGLRenderer) {
-  const { scene } = await gltf(renderer).loadAsync(file('riders.glb'))
-  const nodes = scene.children as T.Mesh[], faces = map(nodes[0])
-  faces.anisotropy = 8
+  const [{ scene }, { scene: small }] = await Promise.all(['riders.glb', 'samma.glb'].map((name) => gltf(renderer).loadAsync(file(name))))
+  const nodes = scene.children as T.Mesh[], young = small.children as T.Mesh[], faces = map(nodes[0]), baby = map(young[0])
+  faces.anisotropy = baby.anisotropy = 8
   type V = [number, number, number]
   return {
     faces,
-    parts: Object.fromEntries(nodes.map((n) => {
+    baby, // the picture that goes round Samma's head
+    parts: Object.fromEntries([...nodes, ...young].map((n) => {
       const g = geometry(n), c = g.attributes.color
       if (c) for (let i = 0; i < c.array.length; i++) c.array[i] *= 2 // stored at half strength
       return [n.name, g]
     })) as Record<string, T.BufferGeometry>,
-    pivots: scene.userData.pivots as Record<string, V>,
-    wrists: scene.userData.wrists as Record<string, [V, V]>,
+    pivots: { ...scene.userData.pivots, ...small.userData.pivots } as Record<string, V>,
+    wrists: { ...scene.userData.wrists, ...small.userData.wrists } as Record<string, [V, V]>,
   }
 }
 export async function loadTrees(renderer: T.WebGLRenderer) {

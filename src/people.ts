@@ -5,25 +5,25 @@ import { swing, windup } from './fruit'
 import type { Rider } from './drivers'
 import type { loadRiders } from './library'
 import { acos, clamp, cos, sin } from './math'
-import { noise, openness, placed } from './surface'
+import { noise, openness, placed, type Room } from './surface'
 
 /** What the riders wear, by number, as stored in their `kind` attribute. */
-export const cloths = { skin: 0, shirt: 1, polo: 2, blouse: 3, twill: 4, print: 5, krama: 6, straw: 7, hair: 8, leather: 9, plain: 10, plaid: 11, stripe: 12 } as const
+export const cloths = { skin: 0, shirt: 1, polo: 2, blouse: 3, twill: 4, print: 5, krama: 6, straw: 7, hair: 8, leather: 9, plain: 10, plaid: 11, stripe: 12, jersey: 13, webbing: 14 } as const
 
 /** Sculpted people, by the name of their pieces in riders.glb. */
-export type Who = 'driver' | 'rider0' | 'rider1' | 'ace0' | 'ace1'
+export type Who = 'driver' | 'rider0' | 'rider1' | 'ace0' | 'ace1' | 'samma'
 export type People = Awaited<ReturnType<typeof loadRiders>>
 type V = [number, number, number]
 
 /** Skin, cloth, straw and hair in one material. Folds and weave are heights
  *  worked out per pixel; the only pictures are the faces. */
-export function clothed(faces: T.Texture, shine: T.Texture) {
+export function clothed(faces: T.Texture, shine: T.Texture, room?: Room) {
   const m = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, envMap: shine, envMapIntensity: 0.6 })
   m.customProgramCacheKey = () => 'people'
   // One person's own face: a step along the sheet, a tan, and a moustache and stubble.
   const own = m.userData.own = { step: { value: 0 }, tan: { value: new T.Vector3(1, 1, 1) }, beard: { value: new T.Vector2() }, brim: { value: 9 } }
   m.onBeforeCompile = (s) => {
-    openness(s)
+    openness(s, room)
     s.uniforms.faces = { value: faces }
     Object.assign(s.uniforms, own)
     s.vertexShader = s.vertexShader
@@ -139,6 +139,16 @@ export function clothed(faces: T.Texture, shine: T.Texture) {
             cHeight = .0011 * lock_ * near; cRough = .62 + .2 * lock_;
           } else if (k < 9.5) {
             c *= .75 + .45 * noise3(p * 40.); cRough = .58; cHeight = .0006 * noise3(p * 160.);
+          } else if (k > 13.5) {
+            // Webbing: a tight herringbone, a little shiny
+            float bone = sin((q.y + abs(fract(q.x * 90.) - .5) * .02) * 2600.);
+            c *= .9 + .12 * soft + .16 * bone * thread; cRough = .62; cHeight = .00012 * bone * thread; cSheen = .2;
+          } else if (k > 12.5) {
+            // Jersey: soft folds, fine ribs along it and a little fluff
+            float rib = sin(q.x * 3400.), fluff = noise3(p * 420.);
+            cHeight = ridge(p * vec3(24., 13., 24.) + 1.9 * soft) * .0024 + ridge(p * vec3(41., 58., 41.) + 3. * soft) * .0008 + .00009 * rib * thread + .00025 * fluff * near;
+            c *= .9 + .12 * soft + .07 * (fluff - .5) * near + .06 * rib * thread;
+            cRough = .95; cSheen = .8;
           } else if (k > 11.5) {
             // Pinstriped twill
             float pin = stripe(q.x * 95., .09, px * 95. + .03);

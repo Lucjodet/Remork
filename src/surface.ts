@@ -5,8 +5,11 @@ import * as T from 'three'
 import { light } from './device'
 
 /** Finish numbers, as stored in `sort`. Ten more means "in the livery colour". */
-export const sorts = { cloth: 0, paint: 1, chrome: 2, glow: 3, vinyl: 4, wood: 5, rubber: 6 } as const
-const volume = { map: { value: null as T.Data3DTexture | null }, low: { value: new T.Vector3() }, size: { value: new T.Vector3(1, 1, 1) } }
+export const sorts = { cloth: 0, paint: 1, chrome: 2, glow: 3, vinyl: 4, wood: 5, rubber: 6, fabric: 7, alloy: 8, plastic: 9 } as const
+/** A volume that says how open to the sky each point in and round a vehicle is. */
+export const space = () => ({ map: { value: null as T.Data3DTexture | null }, low: { value: new T.Vector3() }, size: { value: new T.Vector3(1, 1, 1) } })
+export type Room = ReturnType<typeof space>
+const volume = space() // every remork's
 
 /** Shared by everything that needs grain: noise, and bumps from a height. */
 export const noise = /* glsl */ `
@@ -83,6 +86,21 @@ const shared = /* glsl */ `
       c *= .5 + .72 * rings + .2 * mix(0., pore - .5, fine);
       kRough = .42 + .25 * patchy; kCoat = .25; kHeight = .0012 * rings;
       dusty = .8;
+    } else if (s > 8.5) {
+      // Moulded plastic, finely textured
+      c *= .92 + .12 * broad;
+      kRough = .46 + .12 * patchy; kHeight = .00018 * noise3(p * 900.) * fine; dusty = .5;
+    } else if (s > 7.5) {
+      // Anodised aluminium, drawn along its length and scuffed here and there
+      float scuff = smoothstep(.74, .82, noise3(p * vec3(70., 90., 60.))) * mid;
+      c *= .86 + .16 * broad + .25 * scuff;
+      kMetal = 1.; kRough = .3 + .14 * patchy + .15 * scuff; dusty = .7;
+    } else if (s > 6.5) {
+      // Outdoor polyester: two shades of yarn, pulled into soft wrinkles
+      float yarn = noise3(p * vec3(700., 260., 700.)), wrinkle = 1. - abs(2. * noise3(p * vec3(13., 10., 13.) + 2. * broad) - 1.);
+      c *= .86 + .16 * broad + .30 * (yarn - .5) * fine + .10 * (small - .5);
+      kRough = .86; dusty = .35;
+      kHeight = .0035 * wrinkle * wrinkle + .0012 * noise3(p * 38.) + .0002 * (1. - smoothstep(.0002, .0007, px)) * sin((p.x + p.z) * 2100.) * sin((p.y + p.z) * 2100.);
     } else {
       // Tyres know their own axle: lugs round the tread, letters' worth of
       // ridges on the wall.
@@ -101,7 +119,7 @@ const shared = /* glsl */ `
     float low = turning ? .32 : exp(-max(p.y - .12, 0.) / .2), ledge = turning ? 0. : smoothstep(.55, .95, n.y) * .2;
     float film = clamp((low * 1.0 + ledge + .34 * corner) * smoothstep(.12, .85, patchy * .8 + .35 * low) * dusty, 0., .82);
     float spatter = smoothstep(.735, .76, noise3(p * 62.) * .75 + .3 * low) * smoothstep(.95, .3, p.y) * mid * step(.01, dusty);
-    film = max(film, spatter * .8);
+    film = max(film, spatter * (s > 6.5 && s < 7.5 ? .15 : .8)); // it brushes off cloth
     vec3 dust = vec3(.235, .155, .09) * (.7 + .5 * small);
     c = mix(c, dust, film);
     kRough = mix(kRough, .95, film); kMetal *= 1. - film; kCoat *= 1. - film; kLamp *= 1. - film;
@@ -111,16 +129,16 @@ const shared = /* glsl */ `
 `
 
 /** Hand a shader the volume that says how open each point is. */
-export function openness(s: { uniforms: Record<string, unknown> }) {
-  s.uniforms.shadeMap = volume.map
-  s.uniforms.shadeLow = volume.low
-  s.uniforms.shadeSize = volume.size
+export function openness(s: { uniforms: Record<string, unknown> }, room = volume) {
+  s.uniforms.shadeMap = room.map
+  s.uniforms.shadeLow = room.low
+  s.uniforms.shadeSize = room.size
 }
-export function surface(shine: T.Texture, map: T.Texture | null = null) {
+export function surface(shine: T.Texture, map: T.Texture | null = null, room?: Room) {
   const m = new T.MeshPhysicalMaterial({ vertexColors: true, side: T.DoubleSide, envMap: shine, clearcoat: light ? 0 : 1, clearcoatRoughness: 0.16, map })
   m.customProgramCacheKey = () => 'remork'
   m.onBeforeCompile = (s) => {
-    openness(s)
+    openness(s, room)
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float sort; attribute vec4 rest; varying float vSort; varying vec4 vRest; varying vec3 vFlat;')
       .replace('#include <color_vertex>', `vSort = mod(sort, 10.); vRest = rest; vFlat = normal; vColor = color;
@@ -146,7 +164,7 @@ export function surface(shine: T.Texture, map: T.Texture | null = null) {
 
 /** Give every mesh its resting place, and fill the volume that says how open
  *  each point is to the sky. */
-export function settle(root: T.Object3D, wheels: T.Object3D[], measure: boolean) {
+export function settle(root: T.Object3D, wheels: T.Object3D[], measure: boolean, room?: Room, others: Float32Array[] = []) {
   root.updateMatrixWorld(true)
   const back = root.matrixWorld.clone().invert(), m = new T.Matrix4(), v = new T.Vector3(), solid: Float32Array[] = []
   root.traverse((o) => {
@@ -164,10 +182,11 @@ export function settle(root: T.Object3D, wheels: T.Object3D[], measure: boolean)
     solid.push(placed)
     mesh.geometry.setAttribute('rest', new T.BufferAttribute(data, 4))
   })
-  if (measure) fill(solid)
+  if (measure) fill([...solid, ...others], room)
 }
-function fill(solid: Float32Array[]) {
-  const cell = 0.035, low = new T.Vector3(-1.05, -0.05, -4.4), n = [60, 66, 160], [nx, ny, nz] = n
+function fill(solid: Float32Array[], room = volume) {
+  // A stroller needs smaller cells, and fewer of them.
+  const small = room !== volume, cell = small ? 0.024 : 0.035, low = small ? new T.Vector3(-0.54, -0.05, -1.44) : new T.Vector3(-1.05, -0.05, -4.4), [nx, ny, nz] = small ? [45, 70, 74] : [60, 66, 160]
   const full = new Uint8Array(nx * ny * nz), at = (x: number, y: number, z: number) => x + nx * (y + ny * z)
   const mark = (x: number, y: number, z: number) => {
     const i = Math.floor((x - low.x) / cell), j = Math.floor((y - low.y) / cell), k = Math.floor((z - low.z) / cell)
@@ -217,9 +236,9 @@ function fill(solid: Float32Array[]) {
   t.minFilter = t.magFilter = T.LinearFilter
   t.unpackAlignment = 1
   t.needsUpdate = true
-  volume.map.value = t
-  volume.low.value.copy(low)
-  volume.size.value.set(nx * cell, ny * cell, nz * cell)
+  room.map.value = t
+  room.low.value.copy(low)
+  room.size.value.set(nx * cell, ny * cell, nz * cell)
 }
 
 /** The dark patch under a vehicle that a sun shadow alone does not give. */
