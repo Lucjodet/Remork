@@ -17,11 +17,13 @@ export const idle: Input = { steer: 0, throttle: 0, brake: 0, drift: false, boos
 
 export const hitchBack = 0.75 // bike centre to hitch
 export const tongue = 2.3 // hitch to carriage axle
+export const wheelbase = 0.9 // of the stroller, which has no carriage: front axle to back
 const bikeRadius = 0.5,
   carriageRadius = 0.85
 const rad = Math.PI / 180
 
 export interface Remork extends Attitude {
+  single: boolean // a stroller: x and z are its front axle, and nothing is towed
   flight: Flight | null
   queued: Trick | null // tapped on the ramp
   x: number
@@ -49,11 +51,11 @@ export interface Remork extends Attitude {
   towSpot: Spot
 }
 
-export function spawn(x: number, z: number, heading: number): Remork {
-  const ax = x - sin(heading) * (hitchBack + tongue),
-    az = z - cos(heading) * (hitchBack + tongue)
+export function spawn(x: number, z: number, heading: number, single = false): Remork {
+  const long = lengthOf({ single }), ax = x - sin(heading) * long,
+    az = z - cos(heading) * long
   return {
-    ...level, flight: null, queued: null, x, z, heading, vx: 0, vz: 0, yaw: 0, steer: 0, tow: heading, towYaw: 0, hx: 0, hz: 0,
+    ...level, single, flight: null, queued: null, x, z, heading, vx: 0, vz: 0, yaw: 0, steer: 0, tow: heading, towYaw: 0, hx: 0, hz: 0,
     drift: 0, driftTime: 0, jack: false, dazed: 0, swerve: 0, boosting: false, meter: 0.35, impact: 0, slide: 0, lean: 0,
     spot: locate(x, z), towSpot: locate(ax, az),
   }
@@ -61,7 +63,12 @@ export function spawn(x: number, z: number, heading: number): Remork {
 
 export const speedOf = (r: Remork) => hypot(r.vx, r.vz)
 export const hinge = (r: Remork) => wrap(r.tow - r.heading)
+/** From the front of the vehicle to its back axle. */
+export const lengthOf = (r: { single: boolean }) => (r.single ? wheelbase : hitchBack + tongue)
+/** From the middle of the back axle to either wheel. */
+export const halfTrack = (r: { single: boolean }) => (r.single ? 0.33 : 0.8)
 export function axle(r: Remork) {
+  if (r.single) return { x: r.x - sin(r.heading) * wheelbase, z: r.z - cos(r.heading) * wheelbase }
   return {
     x: r.x - sin(r.heading) * hitchBack - sin(r.tow) * tongue,
     z: r.z - cos(r.heading) * hitchBack - cos(r.tow) * tongue,
@@ -86,7 +93,11 @@ export function step(r: Remork, input: Input, t: Tuning, dt: number) {
     drive(r, trick ? { ...input, steer: 0, drift: false } : input, t, dt)
   }
   collide(r)
-  jump(r, from, input, dt, hitchBack + tongue)
+  if (r.single) {
+    r.tow = r.heading
+    r.towYaw = r.yaw
+  }
+  jump(r, from, input, dt, lengthOf(r))
 
   const fx = sin(r.heading), fz = cos(r.heading)
   r.hx = r.vx - hitchBack * r.yaw * fz
@@ -186,6 +197,8 @@ function drive(r: Remork, input: Input, t: Tuning, dt: number) {
   fz = cos(r.heading)
   ahead = r.vx * fx + r.vz * fz
 
+  if (r.single) return
+
   // Carriage
   const hx = r.vx - hitchBack * r.yaw * fz,
     hz = r.vz + hitchBack * r.yaw * fx
@@ -240,17 +253,19 @@ function collide(r: Remork) {
   let a = axle(r)
   r.towSpot = locate(a.x, a.z, r.towSpot.i)
   p = samples[r.towSpot.i]
-  const wide = abs(r.towSpot.off) - (p.half + p.verge - carriageRadius)
+  const backRadius = r.single ? bikeRadius : carriageRadius
+  const wide = abs(r.towSpot.off) - (p.half + p.verge - backRadius)
+  const hitBack = r.single ? hitBike : hitCarriage
   if (wide > 0) {
     const k = -sign(r.towSpot.off)
-    hitCarriage(r, p.tz * k, -p.tx * k, wide)
+    hitBack(r, p.tz * k, -p.tx * k, wide)
   }
   for (const c of obstacles) {
     a = axle(r)
     const dx = a.x - c.x,
       dz = a.z - c.z,
       d = hypot(dx, dz)
-    if (d < c.r + carriageRadius) hitCarriage(r, dx / d, dz / d, c.r + carriageRadius - d)
+    if (d < c.r + backRadius) hitBack(r, dx / d, dz / d, c.r + backRadius - d)
   }
 }
 
@@ -318,6 +333,7 @@ function hitCarriage(r: Remork, nx: number, nz: number, depth: number) {
 // their shared velocity, so neither gains anything from the other.
 const parts = (r: Remork) => {
   const a = axle(r), s = sin(r.tow), c = cos(r.tow)
+  if (r.single) return [[r.x, r.z, bikeRadius], [a.x, a.z, bikeRadius]]
   return [
     [r.x, r.z, bikeRadius], [r.x - sin(r.heading) * hitchBack, r.z - cos(r.heading) * hitchBack, 0.45], [a.x + s * 1.5, a.z + c * 1.5, 0.5],
     [a.x + s * 0.5, a.z + c * 0.5, carriageRadius], [a.x - s * 0.5, a.z - c * 0.5, carriageRadius],
@@ -327,8 +343,9 @@ const parts = (r: Remork) => {
 export function bump(a: Remork, b: Remork, solid = true): number {
   if (abs(a.height - b.height) > 2.1 || abs(a.x - b.x) + abs(a.z - b.z) > 11) return -1
   let hard = -1
-  for (let i = 0; i < 5; i++)
-    for (let j = 0; j < 5; j++) {
+  const m = parts(a).length, n = parts(b).length
+  for (let i = 0; i < m; i++)
+    for (let j = 0; j < n; j++) {
       const p = parts(a)[i], q = parts(b)[j]
       const dx = p[0] - q[0], dz = p[1] - q[1], d = max(hypot(dx, dz), 0.01), deep = p[2] + q[2] - d
       if (deep <= 0) continue

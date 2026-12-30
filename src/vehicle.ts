@@ -7,8 +7,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { abs, clamp, cos, damp, max, min, PI, sin } from './math'
 import type { Attitude } from './jump'
 import { hitchBack, tongue } from './remork'
-import { cast, type Livery, type Look } from './drivers'
+import { cast, type Livery, type Look, type Rider } from './drivers'
 import { clothed, dress, person, places, throwing, type People } from './people'
+import { stroller } from './stroller'
 import { contact, settle, surface } from './surface'
 import { Part, plain, wheel, type Finishes, type V } from './workshop'
 
@@ -477,7 +478,9 @@ export function chassis(kit: Finishes, panel: T.Material | null, grounded = true
 /** Where riders sit, in the frame of the carriage body or the bike. */
 export const seats: V[] = [[-0.29, 0.94, -0.7], [0.29, 0.94, -0.7]], saddle: V = [0, 0.85, -0.25]
 
+/** What one player drives: a remork, or a stroller for whoever has one. */
 export function vehicle(look?: { people: People; shine: T.Texture }) {
+  const adults = cast.filter((d): d is Rider => !d.stroller)
   // Without a look this is the ghost: one pale, see-through finish and no riders.
   const pale = new T.MeshBasicMaterial({ color: 0xd9efff, transparent: true, opacity: 0, depthWrite: false, depthFunc: T.LessEqualDepth })
   const skin = look && surface(look.shine), kit = (skin ?? pale) as T.Material
@@ -485,15 +488,16 @@ export function vehicle(look?: { people: People; shine: T.Texture }) {
   Object.assign(plain, { on: light, dyed: false })
   const board = look && document.createElement('canvas'), sign = board && new T.CanvasTexture(board)
   if (sign) {
-    painted(board, cast[0].livery)
+    painted(board, adults[0].livery)
     sign.colorSpace = T.SRGBColorSpace
     sign.anisotropy = 8
   }
-  const frame = chassis(kit, look ? surface(look.shine, sign!) : null, !!look), { root, roll, body } = frame
-  if (!look) {
-    // Lay down depth first, so the ghost shows only its nearest surfaces.
+  const frame = chassis(kit, look ? surface(look.shine, sign!) : null, !!look), { roll, body } = frame, root = new T.Group()
+  root.add(frame.root)
+  /** Lay down depth first, so the ghost shows only its nearest surfaces. */
+  const haunt = (what: T.Object3D) => {
     const depth = new T.MeshBasicMaterial({ colorWrite: false }), meshes: T.Mesh[] = []
-    root.traverse((o) => { if ((o as T.Mesh).isMesh) meshes.push(o as T.Mesh) })
+    what.traverse((o) => { if ((o as T.Mesh).isMesh) meshes.push(o as T.Mesh) })
     for (const m of meshes) {
       m.castShadow = m.receiveShadow = false
       const under = new T.Mesh(m.geometry, depth)
@@ -502,6 +506,7 @@ export function vehicle(look?: { people: People; shine: T.Texture }) {
       m.parent!.add(under)
     }
   }
+  if (!look) haunt(frame.root)
   const wear = look && clothed(look.people.faces, look.shine), behind = -hitchBack - tongue
   const seated = look ? [person(look.people, 'rider0', seats[0], behind, wear!, light ? 1 : 0), person(look.people, 'rider1', seats[1], behind, wear!, light ? 1 : 0)] : []
   // Both builds of driver are there; whoever is chosen gets one of them.
@@ -510,7 +515,7 @@ export function vehicle(look?: { people: People; shine: T.Texture }) {
   if (aces) {
     body.add(...seated.map((r) => r.root))
     roll.add(aces.ace0.root, aces.ace1.root)
-    const { head, root: sits, arms } = aces.ace0, capped = cast.find((d) => d.cap)!
+    const { head, root: sits, arms } = aces.ace0, capped = adults.find((d) => d.cap)!
     hat = cap(head, skin!, capped.cap!, head.position.clone().add(sits.position).toArray())
     const fore = arms[1].pieces[1]
     timepiece = watch(fore, skin!, arms[1].wrist.clone().sub(fore.position), fore.position.clone().add(sits.position).toArray())
@@ -518,19 +523,31 @@ export function vehicle(look?: { people: People; shine: T.Texture }) {
   Object.assign(plain, { on: false, dyed: true })
   const spot = new T.Vector3(), up = new T.Vector3()
 
+  // Built the first time someone chooses it.
+  let pram: ReturnType<typeof stroller> | undefined, riding = false
   const m = motion()
   let cheer = 0, hold = 0, glance = 0, salute = 0
   return {
     root,
-    /** Put this driver in the saddle and their colours on the remork. */
+    /** Put this driver in the saddle and their colours on the remork, or bring out the stroller. */
     choose(who: Look) {
-      if (!aces || !sign) return
+      riding = !!who.stroller
+      if (who.stroller && !pram) {
+        Object.assign(plain, { on: light, dyed: false })
+        pram = stroller(kit, wear ?? pale, who.stroller, !!look)
+        Object.assign(plain, { on: false, dyed: true })
+        if (!look) haunt(pram.root)
+        root.add(pram.root)
+      }
+      frame.root.visible = !riding
+      if (pram) pram.root.visible = riding
+      if (who.stroller || !aces || !sign) return
       driver = aces[who.build]
       for (const a of Object.values(aces)) a.root.visible = a === driver
       hat!.visible = !!who.cap
       timepiece!.visible = !!who.watch
       dress(driver, own!, who)
-      repaint(root, who.livery)
+      repaint(frame.root, who.livery)
       painted(board!, who.livery)
       sign.needsUpdate = true
     },
@@ -540,11 +557,12 @@ export function vehicle(look?: { people: People; shine: T.Texture }) {
       root.visible = v > 0.01
     },
     /** Where a thrown fruit is held; `side` is 1 for the left seat. */
-    palm: (side: number, out: T.Vector3) => seated[side > 0 ? 1 : 0].arms[side > 0 ? 1 : 0].palm(out),
+    palm: (side: number, out: T.Vector3) => riding ? pram!.palm(side, out) : seated[side > 0 ? 1 : 0].arms[side > 0 ? 1 : 0].palm(out),
     /** The passenger whose place the C view takes. */
-    get seat() { return seated[0].root },
+    get seat() { return riding ? pram!.seat : seated[0].root },
     /** `view` holds the interpolated pose for this frame. */
     update(view: Pose, dt: number) {
+      if (riding) return pram!.update(view, dt)
       const rumble = frame.pose(view, dt, m), speed = abs(view.ahead), { clock, tilt } = m
       if (!driver) return
       cheer += ((view.thrill ?? 0) - cheer) * damp(6, dt)

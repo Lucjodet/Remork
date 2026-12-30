@@ -32,9 +32,9 @@ describe('ratings', () => {
       expect(all.every((v) => v >= 1 && v <= 5)).toBe(true)
     }
   })
-  it('give everyone a different strength and special skill', () => {
+  it('leave no strength out, and give everyone a different special skill', () => {
     expect(new Set(cast.map((d) => ratings.find((r) => d.skill.rated[r] === 5))).size).toBe(5)
-    expect(new Set(cast.map((d) => d.skill.id)).size).toBe(5)
+    expect(new Set(cast.map((d) => d.skill.id)).size).toBe(cast.length)
   })
   it('of 3 all round are the standard remork, and the original is left alone', () => {
     const base = { ...defaults }

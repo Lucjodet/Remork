@@ -17,9 +17,9 @@ export const facing = (s: number) => {
   const p = at(s / spacing)
   return atan2(p.tx, p.tz)
 }
-export const put = (s: number, off = 0) => {
+export const put = (s: number, off = 0, single = false) => {
   const p = point(s, off)
-  return spawn(p.x, p.z, facing(s))
+  return spawn(p.x, p.z, facing(s), single)
 }
 export interface Racer {
   name: string
@@ -78,7 +78,7 @@ export class Race {
     this.level = levels[level]
     this.countdown = solo ? 0 : 3.6
     const make = (driver: Driver | null, slot: number, own: Skill | null, back = slot): Racer => {
-      const s = length - (solo ? 14 : 8 + back * 3.9), state = put(s, solo ? 0 : slot % 2 ? -2.3 : 2.3)
+      const s = length - (solo ? 14 : 8 + back * 3.9), state = put(s, solo ? 0 : slot % 2 ? -2.3 : 2.3, own?.single)
       const laps = new Laps(state.spot.s, driver ? null : best)
       state.meter = own?.tank ?? state.meter
       return {
@@ -110,11 +110,11 @@ export class Race {
 
   /** Set a racer back on the road, standing still. */
   recover(r: Racer) {
-    const { meter, spot } = r.state
+    const { meter, spot, single } = r.state
     const clear = (s: number) => this.racers.every((o) => o === r || hypot(o.state.x - point(s).x, o.state.z - point(s).z) > 5)
     let s = spot.s
     for (let k = 0; k < 8 && !clear(s); k++) s = (s - 5 + length) % length
-    r.state = put(s, r.driver ? line[Math.round(s / spacing) % line.length] : 0)
+    r.state = put(s, r.driver ? line[Math.round(s / spacing) % line.length] : 0, single)
     r.state.meter = meter
     r.before = { ...r.state }
     r.stuck = 0

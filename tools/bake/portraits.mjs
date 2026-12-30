@@ -16,7 +16,7 @@ await tab.waitForSelector('#loading.away', { state: 'attached', timeout: 50000 }
 await tab.evaluate(() => {
   const { scene, cart, state, camera, renderer } = remork
   for (const o of scene.children) if (o.type === 'Group' || o.isMesh || o.isPoints) o.visible = o === cart.root
-  cart.root.children[1].visible = false // the carriage
+  cart.root.children[0].children[1].visible = false // the carriage
   scene.fog.density = 0
   renderer.setAnimationLoop(null)
   document.body.querySelectorAll(':scope > :not(canvas)').forEach((e) => (e.style.display = 'none'))

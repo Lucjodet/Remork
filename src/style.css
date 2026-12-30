@@ -409,14 +409,14 @@ body:not([data-mode='race']) #pad-fruit { visibility: hidden; }
 #rated em { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @keyframes slam { from { transform: translateX(-40px) scale(1.5) skewX(-14deg); opacity: 0; } }
 @keyframes slide { from { transform: translateX(-28px); opacity: 0; } }
-#cast { position: absolute; left: var(--edge); right: calc(var(--edge) + 270px); bottom: 5.5vh; height: min(23vh, 18vw); max-width: 880px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+#cast { position: absolute; left: var(--edge); right: calc(var(--edge) + 270px); bottom: 5.5vh; height: min(23vh, 18vw); max-width: 1056px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
 #menu #cast button { container-type: inline-size; position: relative; overflow: hidden; display: block; height: 100%; margin: 0; padding: 0; border: 3px solid rgb(255 246 226 / 0.75); border-radius: 4px; transform: skewX(-9deg); background: radial-gradient(rgb(255 255 255 / 0.22) 24%, transparent 26%) 0 0 / 9px 9px, linear-gradient(160deg, color-mix(in srgb, var(--own) 78%, #fff), var(--own) 45%, color-mix(in srgb, var(--own) 42%, #140c18)); transition: transform 0.14s; }
 #menu #cast button:not([aria-checked='true']) { filter: brightness(0.76) saturate(0.85); }
 #menu #cast button:not([aria-checked='true']):hover { filter: brightness(0.9); }
 #menu #cast button[aria-checked='true'] { transform: skewX(-9deg) translateY(-9%) scale(1.07); border-color: #ffd84a; z-index: 1; animation: pulse 0.7s steps(2, jump-none) infinite; }
 #menu #cast button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 @keyframes pulse { from { box-shadow: 0 0 0 3px #e0531f, 0 0 26px rgb(255 216 74 / 0.55); } to { box-shadow: 0 0 0 5px #fff6e2, 0 0 34px rgb(255 216 74 / 0.9); } }
-#cast i { position: absolute; left: 50%; top: 0; height: 106%; aspect-ratio: 400 / 330; transform: translateX(-50%) skewX(9deg); background-size: 500% 100%; background-repeat: no-repeat; }
+#cast i { position: absolute; left: 50%; top: 0; height: 106%; aspect-ratio: 400 / 330; transform: translateX(-50%) skewX(9deg); background-size: 600% 100%; background-repeat: no-repeat; }
 #cast span { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 6px 5px; background: rgb(20 12 24 / 0.82); font: var(--arcade); font-size: min(clamp(14px, 2.7vh, 23px), 19cqw); white-space: nowrap; text-transform: uppercase; text-align: center; color: #fff6e2; }
 #cast [aria-checked='true'] span { background: #ffd84a; color: #2a0f1c; }
 #menu [data-screen='drivers'] > button { position: absolute; right: var(--edge); bottom: 5.5vh; width: 236px; height: 11vh; margin: 0; padding: 0; display: grid; place-content: center; border: 3px solid #fff6e2; border-radius: 4px; transform: skewX(-9deg); background: #c4262e; font: var(--arcade); font-size: clamp(18px, 3.5vh, 30px); text-transform: uppercase; color: #fff; }

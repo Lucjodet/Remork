@@ -1,5 +1,5 @@
 // The drivers a player can choose from. They are invented people, with their own
-// clothes, remorks, strengths and weaknesses. src/skills.ts says what a rating is worth.
+// clothes, vehicles, strengths and weaknesses. src/skills.ts says what a rating is worth.
 import type { Skill } from './skills'
 
 export interface Livery {
@@ -7,11 +7,18 @@ export interface Livery {
   line: number // the pinstripes, and the scrollwork on the tail
   petal: number
 }
-export interface Look {
+interface Anyone {
   name: string
   about: string
   /** Shown on the driver's tile, the map and the positions. */
   color: number
+  skill: Skill
+  voice: number // 0 to 4, a row of src/shouts.json
+  pitch?: number // how much faster, and so higher, the voice is played
+}
+/** Someone in the saddle of a remork. */
+export interface Rider extends Anyone {
+  stroller?: undefined
   build: 'ace0' | 'ace1' // short sleeves and sandals, or rolled sleeves and shoes
   shirt: number
   cuffs?: 'plaid'
@@ -26,9 +33,16 @@ export interface Look {
   moustache: number
   stubble: number
   livery: Livery
-  skill: Skill
-  voice: number // 0 to 4, a row of src/shouts.json
 }
+/** Someone too young for a saddle. src/stroller.ts builds what they ride in. */
+export interface Baby extends Anyone {
+  stroller: Stroller
+}
+export interface Stroller {
+  hood: number; shell: number; lining: number; frame: number; trim: number
+  suit: number; skin: number; hair: number
+}
+export type Look = Rider | Baby
 export const cast: Look[] = [
   {
     name: 'Kosal', about: 'Thirty years on these roads, and never once in a hurry.', color: 0x0d5a30,
@@ -64,6 +78,12 @@ export const cast: Look[] = [
     livery: { body: 0x17161a, roof: 0x4c1c62, inside: 0x3a1348, bike: 0x4c1c62, seat: 0x541a3c, line: 0xf0c23a, petal: 0x9a48c0 },
     skill: { id: 'sprint', rated: { speed: 5, pickup: 3, corners: 1, steady: 3, fruit: 3 }, special: 'Long sprint', does: 'Boost lasts a third longer.', burn: 0.75 },
     voice: 3,
+  },
+  {
+    name: 'Samma', about: 'Cannot walk yet. Can already overtake.', color: 0xff7a45,
+    stroller: { hood: 0xe8562a, shell: 0x1c3a4a, lining: 0xf0dfc0, frame: 0xd8d8d2, trim: 0xffc93c, suit: 0xf6efdc, skin: 0xc98a5e, hair: 0x15110f },
+    skill: { id: 'stroller', rated: { speed: 2, pickup: 4, corners: 3, steady: 5, fruit: 1 }, special: 'No carriage', does: 'Nothing to jackknife, and it fits through small gaps.', single: true },
+    voice: 4, pitch: 1.4,
   },
 ]
 export const driverKey = 'remork.driver'

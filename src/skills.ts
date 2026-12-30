@@ -19,6 +19,7 @@ export interface Skill {
   burn?: number // how fast boost is used up
   tank?: number // boost at the start, 0 to 1
   grass?: number // share of the drag of the grass
+  single?: boolean // a stroller, with no carriage to swing, fold or catch on things
 }
 
 /** What one point above or below 3 changes, as a share of the standard. */

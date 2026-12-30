@@ -10,7 +10,8 @@ import sharp from 'sharp'
 const root = fileURLToPath(new URL('../..', import.meta.url)), W = 800, H = 660, raw = mkdtempSync(tmpdir() + '/remork-photos-')
 // The middle of each head, its top and the chin, in pixels of the photograph.
 const print = false // give plain photographs the look of a comic; drawn ones have their own
-const heads = { kosal: [882, 410, 664], sotheara: [768, 342, 603], sophak: [562, 107, 503], oddom: [637, 138, 508], visoth: [1045, 275, 500] }
+const heads = { kosal: [882, 410, 664], sotheara: [768, 342, 603], sophak: [562, 107, 503], oddom: [637, 138, 508], visoth: [1045, 275, 500], samma: [1039, 285, 1360] }
+const plain = ['samma'] // still a plain photograph: gets the coarse pixels the others came with
 const names = Object.keys(heads), photo = (n) => `${root}photos/${n}.jpg`, mask = (n) => `${raw}/${n}.png`
 execFileSync('swift', [root + 'tools/bake/cutout.swift', ...names.flatMap((n) => [photo(n), mask(n)])], { stdio: 'inherit' })
 const tiles = await Promise.all(names.map(async (n, i) => {
@@ -21,7 +22,11 @@ const tiles = await Promise.all(names.map(async (n, i) => {
     const wide = await sharp(file).extend({ top: pad, bottom: pad, left: pad, right: pad, background }).png().toBuffer()
     return sharp(wide).extract({ ...box, left: box.left + pad, top: box.top + pad }).resize(W, H, { kernel: 'lanczos3', fit: 'fill' })
   }
-  const picture = await cut(photo(n), '#000')
+  let picture = await cut(photo(n), '#000')
+  if (plain.includes(n)) {
+    const small = await sharp(await picture.removeAlpha().png().toBuffer()).resize(W / 4, H / 4, { fit: 'fill' }).sharpen({ sigma: 0.9 }).modulate({ saturation: 1.25 }).linear(1.08, -8).png({ palette: true, colours: 48, dither: 0.4 }).toBuffer()
+    picture = sharp(await sharp(small).resize(W, H, { kernel: 'nearest', fit: 'fill' }).png().toBuffer())
+  }
   const color = await (print ? picture.clone().removeAlpha().median(5).sharpen({ sigma: 2.2 }).modulate({ saturation: 1.05 }).linear(1.14, -12) : picture.clone().removeAlpha()).raw().toBuffer()
   const solid = await (await cut(mask(n), '#000')).removeAlpha().toColourspace('b-w').blur(1.6).raw().toBuffer()
   const near = await sharp(solid, { raw: { width: W, height: H, channels: 1 } }).blur(7).toColourspace('b-w').raw().toBuffer()
