@@ -341,7 +341,8 @@ export function sound(muted: boolean, tuneful = true) {
   }
   const wake = () => {
     if (!ctx) prepare()
-    if (ctx!.state !== 'running' && !document.hidden && !still) ctx!.resume()
+    // Resolves once sound can be heard; the first key press has to wait for that.
+    return ctx!.state !== 'running' && !document.hidden && !still ? ctx!.resume() : Promise.resolve()
   }
   // Phones only let a finished tap start the sound.
   for (const e of ['keydown', 'pointerdown', 'pointerup', 'touchend', 'click']) addEventListener(e, wake)
