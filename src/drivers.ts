@@ -39,8 +39,8 @@ export interface Baby extends Anyone {
   stroller: Stroller
 }
 export interface Stroller {
-  hood: number; shell: number; lining: number; frame: number; trim: number
-  suit: number; skin: number; hair: number
+  hood: number; shell: number; lining: number; frame: number; trim: number; flag: number
+  suit: number; trousers: number; hair: number // what the baby wears; a change needs `npm run bake:samma`
 }
 export type Look = Rider | Baby
 export const cast: Look[] = [
@@ -81,7 +81,7 @@ export const cast: Look[] = [
   },
   {
     name: 'Samma', about: 'Cannot walk yet. Can already overtake.', color: 0xff7a45,
-    stroller: { hood: 0xe8562a, shell: 0x1c3a4a, lining: 0xf0dfc0, frame: 0xd8d8d2, trim: 0xffc93c, suit: 0xf6efdc, skin: 0xc98a5e, hair: 0x15110f },
+    stroller: { hood: 0xc9501f, shell: 0x2c3136, lining: 0xb9ae9c, frame: 0xb4b6b8, trim: 0x7a4a2a, flag: 0xf2b22e, suit: 0xe9dfca, trousers: 0x5f7078, hair: 0x15110f },
     skill: { id: 'stroller', rated: { speed: 2, pickup: 4, corners: 3, steady: 5, fruit: 1 }, special: 'No carriage', does: 'Nothing to jackknife, and it fits through small gaps.', single: true },
     voice: 4, pitch: 1.4,
   },

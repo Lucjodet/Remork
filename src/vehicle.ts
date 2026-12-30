@@ -534,7 +534,7 @@ export function vehicle(look?: { people: People; shine: T.Texture }) {
       riding = !!who.stroller
       if (who.stroller && !pram) {
         Object.assign(plain, { on: light, dyed: false })
-        pram = stroller(kit, wear ?? pale, who.stroller, !!look)
+        pram = stroller(who.stroller, look, pale)
         Object.assign(plain, { on: false, dyed: true })
         if (!look) haunt(pram.root)
         root.add(pram.root)

@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "bake": "node tools/bake/run.mjs",
+    "bake:samma": "node tools/bake/samma.mjs",
     "bake:portraits": "node tools/bake/portraits.mjs",
     "preview:photos": "node tools/bake/photos.mjs",
     "bake:music": "node tools/bake/music.mjs",

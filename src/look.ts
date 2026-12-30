@@ -101,7 +101,7 @@ export async function look(scene: T.Scene, renderer: T.WebGLRenderer, site: Retu
         const m = (o as T.Mesh).material as T.MeshLambertMaterial | undefined
         if (m?.map) seen.add(m.map)
       })
-      for (const t of [...seen, wood.grain, people.faces]) renderer.initTexture(t)
+      for (const t of [...seen, wood.grain, people.faces, people.baby]) renderer.initTexture(t)
       await renderer.compileAsync(scene, camera)
     },
     update(camera: T.Camera, now: number) {

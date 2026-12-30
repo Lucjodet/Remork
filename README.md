@@ -81,7 +81,7 @@ Tap Drift on the ramp or early in the jump. On touchscreens the button changes t
 | Visoth | 5 | 3 | 1 | 3 | 3 | Long sprint: boost lasts a third longer |
 | Samma | 2 | 4 | 3 | 5 | 1 | No carriage: nothing to jackknife, and it fits through small gaps |
 
-Samma is a baby in a motorised stroller instead of a remork. `src/stroller.ts` builds it, and `single` on the driver's skill tells the physics that nothing is towed: the stroller is shorter and narrower, and a lower target. Samma throws the fruit, and C shows the road from the seat.
+Samma is a baby in a motorised stroller instead of a remork. `src/stroller.ts` builds the stroller. `npm run bake:samma` sculpts the baby (`tools/bake/samma.ts`, into `src/assets/samma.glb`) and wraps the face from `photos/samma.jpg` round the head; it takes under a minute and needs neither Chrome nor Bayon. Run it after changing Samma's clothes or hair in `src/drivers.ts`. `single` on the driver's skill tells the physics that nothing is towed: the stroller is shorter and narrower, and a lower target. Samma throws the fruit, and C shows the road from the seat.
 
 A rating of 3 is the standard remork. Steady is how firmly the carriage follows and how far it may swing before it folds; Fruit is the number in the basket at the start and how well the passengers aim. Everyone has 15 points. `src/skills.ts` turns ratings into handling, on top of the values in the tuning panel, so the bars on the screen are the real thing. Rivals keep their own habits. Each driver has a best lap and a ghost on every track; the best finish at each level is shared. `TRACK=taprohm npx vitest run --dir tools skills --silent=false` prints lap times and races for everyone after a change.
 
@@ -120,6 +120,7 @@ The five rivals drive the same physics as you, through the same controls. `src/r
 | `trees.glb` | Five trees at three distances | about 26,000 → 7,000, 800 and 2 each | 1.6 MB |
 | `riders.glb` | The rivals' driver, two bodies for the player's five adult drivers and two passengers, with bending arms, at two distances and a shadow shape, and seven faces | about 17,000, 5,000 and 800 each | 1.4 MB |
 | `crowd.glb` | Three stalls with sellers, six spectators, the band's players | see the bake log | 1.4 MB |
+| `samma.glb` | Samma, in movable pieces at three levels of detail | see the bake log | 1.0 MB |
 | `sky.jpg`, `leaves.webp` | Bayon's sky and undergrowth | | 0.5 MB |
 | `boxing.m4a`, `band.m4a` | Race music and the roadside band | | 1.2 MB |
 | `shouts.m4a` | Eight insults in five voices | | 0.2 MB |
@@ -161,7 +162,7 @@ The drivers' shouts (`shouts.m4a`) were made with [VoxPocket](https://huggingfac
 | `src/drivers.ts`, `src/skills.ts` | The six drivers to choose from: names, clothes, paint and ratings; what a rating is worth |
 | `src/people.ts` | The riders: skin, cloth and straw, bending arms, throwing |
 | `src/vehicle.ts`, `src/workshop.ts` | The remork; the kit that builds its parts |
-| `src/stroller.ts` | Samma's stroller, and Samma |
+| `src/stroller.ts` | Samma's stroller, and how Samma moves |
 | `src/surface.ts` | What the remorks are made of: enamel, canvas, vinyl, steel, wood and rubber, with wear, dust and shade |
 | `src/fleet.ts` | All five rivals in about a dozen draw calls |
 | `src/sound.ts` | Engine, tyres, forest, bell and xylophone, all synthesised; plays the two recordings and the shouts |
