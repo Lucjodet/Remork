@@ -11,6 +11,23 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs>
+        <linearGradient id="shine" x1="0" y1="0" x2="0" y2="100" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff3b0"/><stop offset=".48" stop-color="#ffd84a"/><stop offset=".5" stop-color="#f7941d"/><stop offset="1" stop-color="#ffc93c"/></linearGradient>
+        <g id="letters"><path transform="translate(0)" d="M0 0H52L74 19V46L59 60L78 100H48L35 67H26V100H0ZM26 22V45H41L47 39V28L41 22Z"/><path transform="translate(86)" d="M0 0H62V23H26V38H54V60H26V77H62V100H0Z"/><path transform="translate(158)" d="M0 0H28L48 38L68 0H96V100H71V46L54 78H42L25 46V100H0Z"/><path transform="translate(380)" d="M0 0H52L74 19V46L59 60L78 100H48L35 67H26V100H0ZM26 22V45H41L47 39V28L41 22Z"/><path transform="translate(466)" d="M0 0H26V36L46 0H77L50 46L81 100H50L33 68L26 78V100H0Z"/><path d="M262 50a55 55 0 1 0 110 0a55 55 0 1 0 -110 0ZM282 50a35 35 0 1 1 70 0a35 35 0 1 1 -70 0Z"/></g>
+        <symbol id="logo" viewBox="-36 -76 628 204">
+          <g transform="skewX(-9) translate(8)" stroke-linejoin="round">
+            <g fill="#3a0f24" stroke="#3a0f24" stroke-width="20"><use href="#letters" y="12"/><path d="M30 -58H517L561 -28V-14H-14V-28Z"/></g>
+            <use href="#letters" y="5" fill="#a3222a" stroke="#a3222a" stroke-width="11"/>
+            <circle cx="317" cy="50" r="45" fill="#2a0f1c"/>
+            <g class="wheel"><path d="M326.0 50.0L354.0 50.0M324.3 55.3L346.9 71.7M319.8 58.6L328.4 85.2M314.2 58.6L305.6 85.2M309.7 55.3L287.1 71.7M308.0 50.0L280.0 50.0M309.7 44.7L287.1 28.3M314.2 41.4L305.6 14.8M319.8 41.4L328.4 14.8M324.3 44.7L346.9 28.3" stroke="#fff6e2" stroke-width="3.4" fill="none"/><circle cx="317" cy="50" r="10" fill="#e0531f" stroke="#2a0f1c" stroke-width="3"/></g>
+            <use href="#letters" fill="url(#shine)" stroke="#e0531f" stroke-width="7" style="paint-order:stroke"/>
+            <g><path fill="#c4262e" d="M30.0 -58L60.4 -58L21.9 -28V-20A18.0 11 0 0 1 -14.0 -20V-28Z"/><path fill="#fff6e2" d="M60.4 -58L90.9 -58L57.9 -28V-20A18.0 11 0 0 1 21.9 -20V-28Z"/><path fill="#c4262e" d="M90.9 -58L121.3 -58L93.8 -28V-20A18.0 11 0 0 1 57.9 -20V-28Z"/><path fill="#fff6e2" d="M121.3 -58L151.8 -58L129.8 -28V-20A18.0 11 0 0 1 93.8 -20V-28Z"/><path fill="#c4262e" d="M151.8 -58L182.2 -58L165.7 -28V-20A18.0 11 0 0 1 129.8 -20V-28Z"/><path fill="#fff6e2" d="M182.2 -58L212.6 -58L201.6 -28V-20A18.0 11 0 0 1 165.7 -20V-28Z"/><path fill="#c4262e" d="M212.6 -58L243.1 -58L237.6 -28V-20A18.0 11 0 0 1 201.6 -20V-28Z"/><path fill="#fff6e2" d="M243.1 -58L273.5 -58L273.5 -28V-20A18.0 11 0 0 1 237.6 -20V-28Z"/><path fill="#c4262e" d="M273.5 -58L303.9 -58L309.4 -28V-20A18.0 11 0 0 1 273.5 -20V-28Z"/><path fill="#fff6e2" d="M303.9 -58L334.4 -58L345.4 -28V-20A18.0 11 0 0 1 309.4 -20V-28Z"/><path fill="#c4262e" d="M334.4 -58L364.8 -58L381.3 -28V-20A18.0 11 0 0 1 345.4 -20V-28Z"/><path fill="#fff6e2" d="M364.8 -58L395.2 -58L417.2 -28V-20A18.0 11 0 0 1 381.3 -20V-28Z"/><path fill="#c4262e" d="M395.2 -58L425.7 -58L453.2 -28V-20A18.0 11 0 0 1 417.2 -20V-28Z"/><path fill="#fff6e2" d="M425.7 -58L456.1 -58L489.1 -28V-20A18.0 11 0 0 1 453.2 -20V-28Z"/><path fill="#c4262e" d="M456.1 -58L486.6 -58L525.1 -28V-20A18.0 11 0 0 1 489.1 -20V-28Z"/><path fill="#fff6e2" d="M486.6 -58L517.0 -58L561.0 -28V-20A18.0 11 0 0 1 525.1 -20V-28Z"/></g>
+            <path d="M30 -58H517L526 -52H21Z" fill="#ffd84a"/>
+          </g>
+        </symbol>
+      </defs>
+    </svg>
     <canvas id="view" aria-label="Remork driving game"></canvas>
     <div id="hud">
       <header>
@@ -54,15 +71,20 @@
       </div>
     </div>
     <div id="menu" hidden>
-      <section data-screen="start" aria-label="Start">
-        <h2 class="title">Remork</h2>
-        <p id="blurb">Race a Cambodian tuk-tuk through the temples of Angkor.</p>
+      <section data-screen="title" aria-label="Title" hidden>
+        <h2><svg class="logo" viewBox="0 0 628 204" role="img" aria-label="Remork"><use href="#logo"/></svg></h2>
+        <p class="strap"><b lang="km">រ៉ឺម៉ក</b> Tuk-tuk racing in the temples of Angkor</p>
+        <button type="button" data-do="enter"><span class="keyed">Press any key</span><span class="tapped">Tap to start</span></button>
+      </section>
+      <section data-screen="start" aria-label="Start" hidden>
+        <h2><svg class="logo" viewBox="0 0 628 204" role="img" aria-label="Remork"><use href="#logo"/></svg></h2>
         <button type="button" data-do="race">Race<small id="race-note">3 laps against 5 rivals</small></button>
-        <button type="button" data-do="track:next" data-turn="track">Track<small id="track-note">Bayon Ring</small></button>
-        <button type="button" data-do="level:next" data-turn="level">Rivals<small id="level-note">Fair</small></button>
         <button type="button" data-do="trial">Time trial<small id="trial-note">Alone against your best lap</small></button>
-        <button type="button" data-do="help">How to drive</button>
-        <button type="button" data-do="credits">Credits</button>
+        <button type="button" data-do="level:next" data-turn="level">Rivals<small id="level-note">Fair</small></button>
+        <button type="button" data-do="help" class="half">How to drive</button>
+        <button type="button" data-do="credits" class="half">Credits</button>
+        <div id="tracks" role="radiogroup" aria-label="Track"></div>
+        <div id="venue"><b id="venue-name"></b><p id="blurb"></p></div>
       </section>
       <section data-screen="drivers" aria-label="Choose your driver" hidden>
         <h2>Choose your driver</h2>
@@ -131,7 +153,27 @@
       <div class="actions"><button id="credits-close" type="button">Close</button></div>
     </aside>
     <div id="turn"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="22" y="8" width="20" height="36" rx="4"/><path d="M8 40a26 26 0 0 0 20 17M28 57l-7-5M28 57l-6 5"/></svg><p>Turn your phone sideways</p></div>
-    <div id="loading" role="status"><p>Remork</p><small id="loading-text">Waking the temple…</small></div>
+    <div id="loading" role="status"><svg class="logo" viewBox="0 0 628 204" role="img" aria-label="Remork"><use href="#logo"/></svg><div id="bar"><i></i></div><small id="loading-text">Waking the temple…</small></div>
+    <script>
+      // The published game is one large file with its script last. While that
+      // arrives, its length so far fills the first part of the bar. The build
+      // writes the full length here; in development there is none.
+      {
+        const all = Number('%DOWNLOAD%'), bar = document.getElementById('bar'), text = document.getElementById('loading-text')
+        const look = () => {
+          const last = document.body.lastElementChild
+          let had = 0
+          if (last && last.id === 'game') for (const n of last.childNodes) had += n.length
+          if (had < all && document.readyState === 'loading') setTimeout(look, 200)
+          else text.textContent = 'Waking the temple…'
+          bar.style.setProperty('--part', Math.min(1, had / all) * 0.7)
+        }
+        if (all) {
+          text.textContent = 'Loading…'
+          look()
+        }
+      }
+    </script>
     <aside id="tune" hidden>
       <h2>Handling</h2>
       <div class="rows"></div>

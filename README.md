@@ -17,6 +17,12 @@ npm run dev
 
 `npm run build` writes `dist/index.html`, a single file that opens from disk. Every push to `main` tests, builds and publishes it (`.github/workflows/pages.yml`). `npm test` checks the track, the physics, the ghost, ten autopilot laps and whole races at every level, fruit included. Add `?auto` to the address to watch the autopilot in a time trial, or `?auto=race` to watch a race. `?track=bayon`, `?track=angkor` or `?track=taprohm` opens a track directly.
 
+## Title and start screen
+
+The game opens on its title, with a race that drives itself behind it (`src/attract.ts` holds the camera shots). Any key, button or tap opens the start screen; left alone for 45 seconds, that goes back to the title. Esc does the same. With reduced motion switched on in the system settings, the title keeps still. The three tiles choose the track; choosing the current one again goes on to the drivers. The logo is drawn as SVG in `index.html`.
+
+The build puts the script at the end of the page (`vite.config.ts`), so the loading screen and its progress bar show while the rest is still downloading.
+
 ## Controls
 
 | Action | Keyboard | Gamepad |
@@ -139,6 +145,7 @@ The drivers' shouts (`shouts.m4a`) were made with [VoxPocket](https://huggingfac
 | `src/fleet.ts` | All five rivals in about a dozen draw calls |
 | `src/sound.ts` | Engine, tyres, forest, bell and xylophone, all synthesised; plays the two recordings and the shouts |
 | `src/banter.ts` | Who yells which insult at whom, and when |
+| `src/attract.ts` | The camera shots of the race behind the title |
 | `src/band.ts` | The roadside band and its shelter |
 | `src/effects.ts` | Dust and tyre marks |
 | `src/scenery.ts` | Where trees, stalls and spectators stand |

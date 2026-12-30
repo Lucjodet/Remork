@@ -54,6 +54,16 @@ export interface Spot {
   off: number
 }
 
+/** A course as a line to draw, with the box it fits in. */
+export function outline({ knots }: Course) {
+  const p = new CatmullRomCurve3(knots.map(([x, z]) => new Vector3(x, 0, z)), true, 'centripetal').getPoints(140)
+  const xs = p.map((v) => v.x), zs = p.map((v) => v.z), edge = 16, left = Math.min(...xs) - edge, top = Math.min(...zs) - edge
+  return {
+    d: `M${p.map((v) => `${v.x.toFixed(1)} ${v.z.toFixed(1)}`).join('L')}Z`,
+    box: [left, top, Math.max(...xs) + edge - left, Math.max(...zs) + edge - top].map(Math.round).join(' '),
+  }
+}
+
 function build() {
   const curve = new CatmullRomCurve3(
     knots.map(([x, z]) => new Vector3(x, 0, z)),

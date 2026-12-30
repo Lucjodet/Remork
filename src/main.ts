@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { Attract } from './attract'
 import { autopilot } from './autopilot'
 import { stage } from './band'
 import { Banter, insults, type Shout } from './banter'
@@ -16,7 +17,7 @@ import { menu } from './menu'
 import { juice, orchard } from './orchard'
 import { file } from './library'
 import { loadTuning, panel, save } from './panel'
-import { facing, lapsToRun, ordinal, put, Race, type Racer } from './race'
+import { facing, lapsToRun, ordinal, put, Race, type News, type Racer } from './race'
 import { axle, speedOf } from './remork'
 import { levels, type Level } from './rivals'
 import { Laps } from './laps'
@@ -25,7 +26,7 @@ import { scenery } from './scenery'
 import { labels, ratings } from './skills'
 import { sound } from './sound'
 import { city, courses, ruin } from './courses'
-import { course, length, point, samples, surfaceAt, trackKey } from './track'
+import { course, length, outline, point, samples, surfaceAt, trackKey } from './track'
 import { pad, show, touchpad } from './touch'
 import { defaults } from './tuning'
 import { vehicle, type Pose } from './vehicle'
@@ -44,6 +45,18 @@ const muteKey = 'remork.muted',
   musicKey = 'remork.music',
   levelKey = 'remork.level',
   placesKey = own + 'places' // best finish on each level
+
+/** The bar on the loading screen, 0 to 1. The first part is the download (see index.html). */
+const loaded = (part: number) => $('bar').style.setProperty('--part', String(part))
+// Choosing another track loads the page again, which should not show the title twice.
+const movedKey = 'remork.moved'
+let moved = false
+try {
+  moved = sessionStorage.getItem(movedKey) === '1'
+  sessionStorage.removeItem(movedKey)
+} catch {
+  // No storage: start at the title.
+}
 
 // Scene
 const canvas = $<HTMLCanvasElement>('view')
@@ -142,6 +155,7 @@ let leaving = 0 // the pause between choosing a driver and the grid
 function begin(solo: boolean) {
   const { skill } = cast[who]
   const marks = race.solo && race.me.skill === skill ? race.me.laps.bestMarks : ghost && ghost.time === best ? ghost.marks : null
+  demo = null
   race = new Race(tuning, solo, level, solo ? best : null, skill)
   race.me.color = cast[who].color
   banter = new Banter(race, cast[who].voice)
@@ -272,7 +286,6 @@ function results() {
 function notes() {
   const p = places[level]
   $('race-note').textContent = p ? `Best finish: ${ordinal(p)}` : `${lapsToRun} laps against 5 rivals`
-  $('track-note').textContent = course.name
   $('level-note').textContent = levels[level].label
   $('trial-note').textContent = best === null ? 'Alone on the track' : `${cast[who].name}’s best ${clock(best)}`
   $('mute-note').textContent = audio.muted ? 'Off' : 'On'
@@ -374,11 +387,20 @@ const music = () => {
   save(musicKey, audio.toggleMusic())
   notes()
 }
+let changing = false
 const setTrack = (by: number) => {
   // Each track loads its own scenery, so the page starts again with the other one.
   const all = Object.keys(courses), next = all[(all.indexOf(course.id) + by + all.length) % all.length]
+  if (changing) return
+  changing = true
   save(trackKey, next)
-  $('loading-text').textContent = 'Changing track…'
+  try {
+    sessionStorage.setItem(movedKey, '1')
+  } catch {
+    // No storage: the page opens on the title instead.
+  }
+  $('loading-text').textContent = `To ${courses[next as keyof typeof courses].name}…`
+  loaded(0)
   $('loading').classList.remove('away')
   query.set('track', next)
   location.search = query.toString()
@@ -389,6 +411,25 @@ const setLevel = (by: number) => {
   save(levelKey, level)
   notes()
 }
+// The tracks as tiles, each with its own outline.
+const grounds = { bayon: 0x1f7a5c, angkor: 0xc8761c, taprohm: 0x7a4aa8 }
+Object.values(courses).forEach((c, i, all) => {
+  const b = document.createElement('button'), now = c === course
+  b.type = 'button'
+  b.setAttribute('role', 'radio')
+  b.setAttribute('aria-checked', String(now))
+  b.dataset.turn = 'track'
+  b.tabIndex = now ? 0 : -1
+  b.style.setProperty('--own', tint(grounds[c.id]))
+  const { d, box } = outline(c)
+  b.innerHTML = `<svg viewBox="${box}" aria-hidden="true"><path d="${d}"/><path d="${d}"/></svg>`
+  b.append(cell('span', c.name))
+  b.addEventListener('click', () => (now ? choose(false) : setTrack(i - all.indexOf(course))))
+  $('tracks').append(b)
+})
+$('venue').style.setProperty('--own', tint(grounds[course.id]))
+$('venue-name').textContent = course.name
+$('blurb').textContent = course.blurb
 // Choosing a driver: a row of portraits, and the real thing behind them.
 const tiles = cast.map((d, i) => {
   const b = document.createElement('button'), face = document.createElement('i')
@@ -478,6 +519,35 @@ const quit = () => {
   screens.show('start')
   notes()
 }
+// The title, with a race that drives itself behind it.
+const still = matchMedia('(prefers-reduced-motion: reduce)')
+let demo: Attract | null = null
+let idle = 0 // seconds since anyone touched the start screen
+function welcome() {
+  begin(false)
+  if (!still.matches) {
+    demo = new Attract(race)
+    // Join the race with everyone up to speed.
+    for (let t = 0; t < 7.5; t += dt) race.tick(autopilot(race.me.state, race.me.tuning), dt)
+  }
+  screens.show('title')
+}
+function enter() {
+  if (screens.now !== 'title') return
+  fill()
+  quit()
+  audio.wake().then(() => audio.pick(true))
+  document.body.classList.remove('struck')
+  void document.body.offsetWidth // start the flash again
+  document.body.classList.add('struck')
+}
+$('menu').querySelector('[data-screen=title]')!.addEventListener('click', enter)
+for (const e of ['pointermove', 'pointerdown', 'keydown']) addEventListener(e, () => (idle = 0), { passive: true })
+/** Left alone, the start screen goes back to the title, as arcade machines do. */
+function doze(elapsed: number) {
+  idle = screens.now === 'start' && $('credits').hidden && !document.hidden && !still.matches && !changing ? idle + elapsed : 0
+  if (idle > 45) welcome()
+}
 const back = () => {
   clearTimeout(leaving)
   leaving = 0
@@ -485,7 +555,7 @@ const back = () => {
   screens.back()
 }
 const screens = menu($('menu'), {
-  race: () => choose(false), trial: () => choose(true), go, 'driver:next': () => pick(who + 1), 'driver:last': () => pick(who - 1), again: () => begin(race.solo), quit,
+  enter, race: () => choose(false), trial: () => choose(true), go, 'driver:next': () => pick(who + 1), 'driver:last': () => pick(who - 1), again: () => begin(race.solo), quit,
   resume: () => { fill(); resume() }, recover: () => { resume(); recover() }, mute, music, back,
   help: () => screens.over('help'), credits: showCredits, 'level:next': () => setLevel(1), 'level:last': () => setLevel(-1),
   'track:next': () => setTrack(1), 'track:last': () => setTrack(-1),
@@ -494,6 +564,7 @@ const escape = () => {
   if (!$('credits').hidden) showCredits()
   else if (screens.now === 'pause') resume()
   else if (screens.now === 'help' || screens.now === 'drivers') back()
+  else if (screens.now === 'start') welcome()
   else if (!screens.now) pause()
 }
 document.addEventListener('visibilitychange', () => {
@@ -539,12 +610,30 @@ const choosing: Record<string, () => void> = {
 }
 function command(code: string) {
   audio.wake()
-  if (!$('credits').hidden) {
+  idle = 0
+  if (screens.now === 'title') {
+    if (code === 'KeyM') mute()
+    else if (code === 'KeyN') music()
+    else if (!/^(Shift|Tab|F\d)/.test(code)) enter()
+  } else if (!$('credits').hidden) {
     if (['Escape', 'PadA', 'PadB', 'Space'].includes(code)) showCredits()
   } else (screens.now ? choosing : driving)[code]?.()
 }
 
 const dustColor = { stone: 0xd8ccb8, dirt: 0xd3a27c, mud: 0x7d5f48, grass: 0xb3a47c }
+/** A step of the race behind the title: pictures only, no words or records. */
+function perform() {
+  if (race.me.finish !== null) {
+    race = new Race(tuning, false, level, null, cast[who].skill)
+    race.me.color = cast[who].color
+    race.countdown = 0
+    demo = new Attract(race)
+  }
+  race.tick(autopilot(race.me.state, race.me.tuning), dt)
+  if (race.me.since > 5) race.toss(race.me)
+  for (const n of race.news) if (n.what === 'hit' || n.what === 'ground') burst(n)
+  dusty(race.me.state)
+}
 // One fixed physics step
 let dust = 0,
   throttle = 0
@@ -656,6 +745,13 @@ function yelling(elapsed: number, ear: (o: { x: number; z: number }, reach: numb
   bubble.classList.toggle('own', own)
   bubble.style.transform = `translate(${clamp(px, innerWidth * left + half, innerWidth * right - half)}px, ${seen ? clamp(py, innerHeight * 0.3, innerHeight * 0.8) : py}px) translate(-50%, ${own ? 0 : -100}%)`
 }
+/** Fruit that lands: pulp, juice and a stain. */
+function burst(n: News) {
+  const on = n.what === 'hit', { vx, vz } = on ? n.at.state : { vx: n.vx * 0.15, vz: n.vz * 0.15 }
+  fruit.burst(n.kind, n.x, max(n.y, 0.1), n.z, vx, vz)
+  fruit.stain(n.kind, n.x, n.z, on ? 1.3 : 1)
+  for (let i = 0; i < (on ? 5 : 2); i++) fx.puff(n.x, n.z, juice[kinds[n.kind]][1], vx * 3, vz * 3, 0.5, 0.8)
+}
 /** Pictures, sound and words for whatever the fruit just did. */
 function fruity() {
   const { me } = race
@@ -666,11 +762,8 @@ function fruity() {
       if (n.by === me) audio.restock()
     } else {
       audio.splat(near * (n.what === 'hit' ? 1 : 0.55))
-      const on = n.what === 'hit', { vx, vz } = on ? n.at.state : { vx: n.vx * 0.15, vz: n.vz * 0.15 }
-      fruit.burst(n.kind, n.x, max(n.y, 0.1), n.z, vx, vz)
-      fruit.stain(n.kind, n.x, n.z, on ? 1.3 : 1)
-      for (let i = 0; i < (on ? 5 : 2); i++) fx.puff(n.x, n.z, juice[kinds[n.kind]][1], vx * 3, vz * 3, 0.5, 0.8)
-      if (!on) continue
+      burst(n)
+      if (n.what !== 'hit') continue
       if (n.at === me) {
         say(`${n.by.name}’s ${names[n.kind]} got you!`, 1.4)
         rumble(7)
@@ -772,7 +865,7 @@ const spotted = new T.Vector3()
 let showed = 4.4 // metres from the camera to the driver being chosen
 function frame(alpha: number, elapsed: number, now: number) {
   const { me } = race, { state: r, laps } = me
-  const pose = posed(me, alpha), lobby = screens.now === 'start' || (screens.now === 'help' && !race.time && !race.solo && race.countdown > 3.5)
+  const pose = posed(me, alpha), film = demo?.film(elapsed, (o) => posed(o, alpha)), lobby = screens.now === 'start' || screens.now === 'title' || (screens.now === 'help' && !race.time && !race.solo && race.countdown > 3.5)
   const showroom = screens.now === 'drivers', others = race.rivals.map((o) => posed(o, alpha))
   pack5.group.visible = !race.solo && !showroom
   if (showroom && leaving) pose.salute = !!(pose.thrill = 1)
@@ -799,15 +892,16 @@ function frame(alpha: number, elapsed: number, now: number) {
   const slipping = v > 4 ? abs(wrap(r.heading - atan2(r.vx, r.vz))) : 0
   const ear = (o: { x: number; z: number }, reach: number) => {
     const dx = o.x - camera.position.x, dz = o.z - camera.position.z, d = hypot(dx, dz)
-    return { near: clamp(1 - d / reach, 0, 1), side: (dz * sin(swing) - dx * cos(swing)) / max(d, 1) }
+    const way = film ? atan2(film.gaze[0] - film.eye[0], film.gaze[2] - film.eye[2]) : swing
+    return { near: clamp(1 - d / reach, 0, 1), side: (dz * sin(way) - dx * cos(way)) / max(d, 1) }
   }
-  const heard = others.map((o, i) => ({ speed: speedOf(race.rivals[i].state), ...ear(o, 40) })).sort((a, b) => b.near - a.near)
+  const heard = others.map((o, i) => ({ speed: speedOf(race.rivals[i].state), ...ear(o, 40) })).concat(film ? { speed: v, ...ear(pose, 40) } : []).sort((a, b) => b.near - a.near)
   audio.update({
     others: heard.slice(0, 2),
     band: ear(stage, 75),
     score: race.solo || lobby || showroom ? undefined : { countdown: race.countdown, last: laps.lap === lapsToRun, over: me.finish !== null },
-    speed: v, throttle, airborne: !!r.flight, boosting: r.boosting, surface: surfaceAt(r.towSpot),
-    slip: clamp((slipping - 0.12) * 2.2, 0, 1), slide: clamp((abs(r.slide) - 2.6) / 6, 0, 1),
+    speed: film ? 0 : v, throttle: film ? 0 : throttle, airborne: !!r.flight, boosting: !film && r.boosting, surface: surfaceAt(r.towSpot),
+    slip: film ? 0 : clamp((slipping - 0.12) * 2.2, 0, 1), slide: film ? 0 : clamp((abs(r.slide) - 2.6) / 6, 0, 1),
     jungle: samples[r.spot.i].surface === 'stone' ? 0.25 : 1,
   })
   const course = pose.ahead > 3 ? atan2(r.vx, r.vz) : pose.heading
@@ -816,7 +910,10 @@ function frame(alpha: number, elapsed: number, now: number) {
   const jolt = () => (Math.random() - 0.5) * 0.35 * shake
   const over = me.finish !== null, inside = ride && !r.flight?.trick && !over && !lobby && !showroom
   cart.seat.visible = !inside
-  if (showroom) {
+  if (film) {
+    eye.set(...film.eye)
+    gaze.set(...film.gaze)
+  } else if (showroom) {
     // Round the front of the player's remork, from the middle of the road, with
     // room for the words on the left and the portraits below.
     whirl -= whirl * damp(6.5, elapsed)
@@ -864,6 +961,10 @@ function frame(alpha: number, elapsed: number, now: number) {
     const w = innerWidth, h = innerHeight
     camera.fov = 40
     camera.setViewOffset(w, h, -0.13 * w, 0.1 * h, w, h)
+  } else if (film) {
+    // The road and the remorks keep to the lower part, under the title.
+    camera.fov = film.fov
+    camera.setViewOffset(innerWidth, innerHeight, 0, -0.13 * innerHeight, innerWidth, innerHeight)
   } else {
     if (camera.view?.enabled) {
       camera.clearViewOffset()
@@ -875,8 +976,10 @@ function frame(alpha: number, elapsed: number, now: number) {
 
   // Snap the shadow frame to whole texels so edges do not crawl.
   const { size, reach, ahead } = detail.shadow, grid = (2 * reach) / size
-  const cx = Math.round((pose.x + sin(swing) * ahead) / grid) * grid,
-    cz = Math.round((pose.z + cos(swing) * ahead) / grid) * grid
+  // On film the shade belongs around whoever is in the picture.
+  const [mx, mz] = film ? [film.gaze[0], film.gaze[2]] : [pose.x + sin(swing) * ahead, pose.z + cos(swing) * ahead]
+  const cx = Math.round(mx / grid) * grid,
+    cz = Math.round(mz / grid) * grid
   sun.target.position.set(cx, 0, cz)
   sun.position.copy(toSun).multiplyScalar(86).add(sun.target.position)
   camera.updateMatrixWorld()
@@ -922,18 +1025,20 @@ function loop(now: number) {
   poll()
   for (const code of pressed.splice(0)) command(code)
   // The world stands still behind the menu, but not behind the results.
-  const held = screens.now && screens.now !== 'results'
+  const held = screens.now && screens.now !== 'results' && !demo
   debt = held ? 0 : debt + elapsed
   while (debt >= dt) {
-    tick()
+    if (demo) perform()
+    else tick()
     debt -= dt
   }
   frame(held ? 1 : debt / dt, elapsed, now / 1000)
   if (!held) keepUp(elapsed)
+  doze(elapsed)
 }
 async function start() {
   document.title = `Remork · ${course.name}`
-  $('blurb').textContent = course.blurb
+  loaded(0.72)
   bayon = await look(scene, renderer, site)
   cart = vehicle(bayon)
   spirit = vehicle()
@@ -941,14 +1046,16 @@ async function start() {
   fruit = orchard(scene, bayon.shine)
   scene.add(cart.root, spirit.root, pack5.group)
   pick(who, true)
+  loaded(0.9)
   await Promise.all([bayon.warm(camera), audio.prepare()])
+  loaded(1)
   if (import.meta.env.DEV)
     window.remork = {
       get race() { return race }, get state() { return race.me.state }, get laps() { return race.me.laps }, get ghost() { return ghost }, get cart() { return cart }, get fruit() { return fruit },
       renderer, bayon, scene, camera, site, audio, screens, cast, rivals: pack5,
       /** The whole pack together at one place, the player behind. */
       bunch(s: number) {
-        if (race.solo) begin(false)
+        if (race.solo || demo) begin(false)
         screens.close()
         race.countdown = 0
         race.racers.forEach((r, i) => {
@@ -959,7 +1066,7 @@ async function start() {
         swing = facing(s)
       },
       put(s: number) {
-        if (!race.solo) begin(true)
+        if (!race.solo || demo) begin(true)
         race.me.state = put(s)
         race.me.before = { ...race.me.state }
         race.me.laps = new Laps(s, best)
@@ -971,7 +1078,10 @@ async function start() {
     }
   pressed.length = 0
   if (auto) begin(query.get('auto') !== 'race')
-  else quit()
+  else if (moved) {
+    quit()
+    $('tracks').querySelector<HTMLElement>('[aria-checked=true]')!.focus()
+  } else welcome()
   last = performance.now()
   renderer.setAnimationLoop(loop)
   $('loading').classList.add('away')
