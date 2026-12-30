@@ -1,4 +1,5 @@
-// One run on the track: a race against five rivals, or a time trial alone.
+// One run on the track: a race of six, or a time trial alone. Rivals take the
+// places on the grid that players leave free.
 // No drawing and no sound here, so whole races can be tested in a moment.
 import { basket, fly, kinds, knock, launch, mercy, opening, respite, sellers, swing, target, windup, type Fruit } from './fruit'
 import type { Trick } from './jump'
@@ -27,9 +28,9 @@ export interface Racer {
   before: Remork
   laps: Laps
   finish: number | null // race time
-  driver: Driver | null // null for the player
+  driver: Driver | null // null for a player
   mind: Mind
-  skill: Skill | null // the player's; rivals have habits instead
+  skill: Skill | null // a player's; rivals have habits instead
   tuning: Tuning
   stuck: number
   hits: number
@@ -41,8 +42,13 @@ export interface Racer {
   shield: number // seconds during which nobody throws at them
   patience: number // a rival's wait until the next throw
   splats: number // times hit by fruit
+  tips: number // dollars from the passengers
+  /** A player's trick on the touchdown step, including misses. */
+  landing: { trick: Trick; tip: number } | null
+  lapped: number | null // the lap time, on the step that ends a lap
   readonly distance: number
 }
+export const grid = 6 // places at the start
 const you: Driver = { name: 'You', color: 0xc2402f, corner: 0.9, pace: 1, react: 0, boost: 2, guard: 0, wander: 0, slides: false }
 
 /** What happened to the fruit in the last step, for pictures and sound. */
@@ -50,14 +56,14 @@ export type News = { what: 'throw' | 'hit' | 'ground' | 'restock'; by: Racer; at
 
 export class Race {
   readonly racers: Racer[]
+  /** The people at the controls. */
+  readonly players: Racer[]
+  /** The first of them. */
   readonly me: Racer
   readonly rivals: Racer[]
   /** Seconds until the start; counts down to 0. */
   countdown: number
   time = 0 // since the start
-  tips = 0 // dollars from the passengers
-  /** The player's trick on the touchdown step, including misses. */
-  landing: { trick: Trick; tip: number } | null = null
   /** Fruit in the air. */
   readonly fruits: Fruit<Racer>[] = []
   news: News[] = []
@@ -68,26 +74,33 @@ export class Race {
   private knock = -1
   private readonly level: (typeof levels)[Level]
 
-  constructor(private readonly tuning: Tuning, readonly solo: boolean, level: Level = 'fair', best: number | null = null, skill: Skill | null = null) {
+  constructor(private readonly tuning: Tuning, readonly solo: boolean, level: Level = 'fair', best: number | null = null, skill: Skill | null = null, more: (Skill | null)[] = []) {
     this.level = levels[level]
     this.countdown = solo ? 0 : 3.6
-    const make = (driver: Driver | null, slot: number): Racer => {
-      const s = length - (solo ? 14 : 8 + slot * 3.9), state = put(s, solo ? 0 : slot % 2 ? -2.3 : 2.3)
-      const laps = new Laps(state.spot.s, driver ? null : best), own = driver ? null : skill
+    const make = (driver: Driver | null, slot: number, own: Skill | null, back = slot): Racer => {
+      const s = length - (solo ? 14 : 8 + back * 3.9), state = put(s, solo ? 0 : slot % 2 ? -2.3 : 2.3)
+      const laps = new Laps(state.spot.s, driver ? null : best)
       state.meter = own?.tank ?? state.meter
       return {
         name: driver?.name ?? 'You', color: (driver ?? you).color, state, before: { ...state }, laps,
         finish: null, driver, mind: mind(), skill: own, tuning: driver || own ? { ...tuning } : tuning, stuck: 0, hits: 0,
         fruit: driver ? 2 : stock(own), since: Infinity, side: 1, kind: 0, aim: null, shield: 0, patience: 9 + slot * 2.5, splats: 0,
+        tips: 0, landing: null, lapped: null,
         get distance() { return this.laps.distance },
       }
     }
-    // The quickest rivals start in front and the player starts last.
-    this.rivals = solo ? [] : drivers.map(make)
-    this.me = make(null, drivers.length)
-    this.racers = [this.me, ...this.rivals]
+    // The quickest rivals start in front and the players start last, in level pairs.
+    const skills = [skill, ...more], ahead = solo ? 0 : grid - skills.length
+    this.rivals = solo ? [] : drivers.slice(0, ahead).map((d, i) => make(d, i, null))
+    this.players = skills.map((own, i) => make(null, ahead + i, own, skills.length > 1 ? ahead + Math.floor(i / 2) * 2 + 0.5 : ahead))
+    this.me = this.players[0]
+    this.racers = [...this.players, ...this.rivals]
   }
 
+  get tips() { return this.me.tips }
+  get landing() { return this.me.landing }
+  /** Nobody is left at the controls. */
+  get over() { return this.players.every((p) => p.finish !== null) }
   get running() { return this.countdown <= 0 }
   /** Everyone, first to last. */
   order() {
@@ -107,8 +120,9 @@ export class Race {
     r.stuck = 0
   }
 
-  /** Who the player's passengers would throw at now. */
-  get mark() { return this.solo || !this.running || this.time < opening || this.me.finish !== null ? null : target(this.me, this.racers) }
+  /** Who a player's passengers would throw at now. */
+  aim(r: Racer) { return this.solo || !this.running || this.time < opening || r.finish !== null ? null : target(r, this.racers) }
+  get mark() { return this.aim(this.me) }
   /** Ask a racer's passengers to throw. False when they cannot. */
   toss(r: Racer): boolean {
     if (this.solo || !this.running || this.time < opening || r.finish !== null || !r.fruit || r.since < swing) return false
@@ -146,9 +160,9 @@ export class Race {
       r.patience -= dt * this.level.throws
       if (r.patience > 0 || !r.fruit) continue
       const at = target(r, this.racers)
-      // One fruit at a time for the player, and none in the first seconds.
+      // One fruit at a time for each target, and none in the first seconds.
       const busy = at && (this.fruits.some((f) => f.at === at) || this.racers.some((o) => o.aim === at))
-      if (at && !busy && this.toss(r)) r.patience = (at === this.me ? 7 : 17) + 10 * this.chance()
+      if (at && !busy && this.toss(r)) r.patience = (at.driver ? 17 : 7) + 10 * this.chance()
       else r.patience = 0.5
     }
     for (let i = this.fruits.length - 1; i >= 0; i--) {
@@ -160,32 +174,32 @@ export class Race {
       else {
         tell('hit', f.by, hit, f)
         knock(hit.state, f.vx, f.vz, hit.driver ? 1.6 : 0.95 * (hit.skill?.daze ?? 1))
-        hit.shield = f.by === this.me ? mercy : respite
+        hit.shield = f.by.driver ? respite : mercy
         hit.splats++
-        if (f.by === this.me && this.me.finish === null) {
-          this.tips += 0.5
-          this.me.state.meter = min(1, this.me.state.meter + 0.1)
+        if (!f.by.driver && f.by.finish === null) {
+          f.by.tips += 0.5
+          f.by.state.meter = min(1, f.by.state.meter + 0.1)
         }
       }
     }
   }
 
-  /** One physics step. Returns the player's lap time when a lap ends. */
-  tick(input: Input, dt: number): number | null {
-    this.landing = null
+  /** One physics step, with the controls of each player in turn. Returns the
+   *  first player's lap time when a lap ends. */
+  tick(input: Input | Input[], dt: number): number | null {
+    const inputs = Array.isArray(input) ? input : [input]
     this.news = []
     this.bumps = []
-    for (const r of this.racers) r.before = { ...r.state }
+    for (const r of this.racers) {
+      r.before = { ...r.state }
+      r.landing = r.lapped = null
+    }
     if (this.countdown > 0) {
       this.countdown = max(0, this.countdown - dt)
       return null
     }
     this.time += dt
-    let done: number | null = null
-    for (const r of this.racers) {
-      const lap = this.move(r, r === this.me && r.finish === null ? input : null, dt)
-      if (r === this.me) done = lap
-    }
+    this.racers.forEach((r, i) => { r.lapped = this.move(r, r.driver || r.finish !== null ? null : inputs[i] ?? idle, dt) })
     for (let i = 0; i < this.racers.length; i++)
       for (let j = i + 1; j < this.racers.length; j++) {
         const a = this.racers[i], b = this.racers[j]
@@ -202,31 +216,35 @@ export class Race {
       }
     if (!this.solo) this.orchard(dt)
     // Judge after all contacts, including a fruit hit on the landing step.
-    for (const { state, before, skill, driver, finish } of this.racers) {
+    for (const r of this.racers) {
+      const { state, before, skill, driver, finish } = r
       const rough = state.impact > 2.5 || state.swerve || state.jack || state.dazed > 0
       if (state.flight && rough) state.flight.spoiled = true
       const f = before.flight
       if (!f?.trick || state.flight || finish !== null) continue
       const clean = !f.spoiled && !rough && surfaceAt(state.spot) !== 'grass' && surfaceAt(state.towSpot) !== 'grass'
       const reward = clean ? 0.25 * (skill?.tips ?? 1) : 0
-      if (!driver) this.landing = { trick: f.trick, tip: reward * 3 }
+      if (!driver) r.landing = { trick: f.trick, tip: reward * 3 }
       state.meter = min(1, state.meter + reward)
     }
-    const { state, before } = this.me
-    if (this.me.finish === null) {
+    for (const p of this.players) {
+      if (p.finish !== null) continue
+      const { state, before, landing } = p
       // Pay for the trick even when the boost tank is full.
-      const earned = this.landing?.tip ?? max(0, state.meter - before.meter) * 3
-      this.tips = max(0, this.tips + earned - (state.impact > 2.5 ? 0.06 * state.impact : 0))
+      const earned = landing?.tip ?? max(0, state.meter - before.meter) * 3
+      p.tips = max(0, p.tips + earned - (state.impact > 2.5 ? 0.06 * state.impact : 0))
     }
-    return done
+    return this.me.lapped
   }
 
   private move(r: Racer, input: Input | null, dt: number) {
     if (!input) {
       const who = r.driver ?? you
       if (r.driver) {
-        // Mild catch-up: rivals ease off in front and push from behind.
-        const lead = r.finish === null && this.me.finish === null ? clamp((r.distance - this.me.distance) / 70, -1, 1) : 0
+        // Mild catch-up with the nearest player: rivals ease off in front and push from behind.
+        let gap = Infinity
+        for (const p of this.players) if (p.finish === null && Math.abs(r.distance - p.distance) < Math.abs(gap)) gap = r.distance - p.distance
+        const lead = r.finish === null && gap < Infinity ? clamp(gap / 70, -1, 1) : 0
         const pace = who.pace * this.level.pace * course.pace * (1 - lead * this.level.chase) * (r.finish === null ? 1 : 0.75)
         r.tuning.topSpeed = this.tuning.topSpeed * pace
         r.tuning.boostSpeed = this.tuning.boostSpeed * min(1, pace)
