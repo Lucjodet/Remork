@@ -2,7 +2,7 @@
 // Their shapes come from tools/bake/riders.ts.
 import * as T from 'three'
 import { swing, windup } from './fruit'
-import type { Look } from './drivers'
+import type { Rider } from './drivers'
 import type { loadRiders } from './library'
 import { acos, clamp, cos, sin } from './math'
 import { noise, openness, placed } from './surface'
@@ -238,7 +238,7 @@ export function person(people: People, name: Who, at: V, back: number, wear: T.M
 
 /** Dress one of the drivers a player can choose. The bodies come undyed; what
  *  each point is made of says which of the driver's colours it takes. */
-export function dress(who: ReturnType<typeof person>, wear: T.Material, look: Look) {
+export function dress(who: ReturnType<typeof person>, wear: T.Material, look: Rider) {
   const c = new T.Color(), { own } = wear.userData
   own.step.value = look.face
   own.tan.value.set(...look.tan)

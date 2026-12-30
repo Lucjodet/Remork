@@ -19,7 +19,7 @@ import { juice, orchard } from './orchard'
 import { file } from './library'
 import { loadTuning, panel, save } from './panel'
 import { facing, grid, lapsToRun, ordinal, put, Race, type News, type Racer } from './race'
-import { axle, speedOf } from './remork'
+import { axle, halfTrack, speedOf } from './remork'
 import { levels, type Level } from './rivals'
 import { Laps } from './laps'
 import { daylight, look } from './look'
@@ -82,6 +82,7 @@ interface View {
   ride: boolean // the passengers' view
   swing: number // where the camera looks
   shake: number
+  crowd: number // 0 to 1: how far the camera has risen over someone close behind
   wrongWay: number
   since: number // seconds since this player finished
   glee: number // seconds the passengers go on celebrating a hit
@@ -90,7 +91,7 @@ interface View {
 }
 const view = (n: 0 | 1, root: HTMLElement): View => ({
   n, show: hud(root), camera: new T.PerspectiveCamera(62, 1, 0.1, 700),
-  ride: false, swing: 0, shake: 0, wrongWay: 0, since: 0, glee: 0, rested: true, throttle: 0,
+  ride: false, swing: 0, shake: 0, crowd: 0, wrongWay: 0, since: 0, glee: 0, rested: true, throttle: 0,
 })
 const half = document.querySelector<HTMLElement>('.hud')!, otherHalf = half.cloneNode(true) as HTMLElement
 half.after(otherHalf)
@@ -210,7 +211,7 @@ function begin(next: Mode = mode) {
   if (two) show(false)
   for (const v of watched()) {
     v.show.reset(race, seated(v), seat(v))
-    Object.assign(v, { swing: seated(v).state.heading, shake: 0, wrongWay: 0, since: 0, glee: 0 })
+    Object.assign(v, { swing: seated(v).state.heading, shake: 0, crowd: 0, wrongWay: 0, since: 0, glee: 0 })
   }
   screens.close()
   document.body.classList.remove('ready')
@@ -236,7 +237,7 @@ function results() {
     $('tips').textContent = race.players.map((p) => `${p.name} came ${placeOf(p)} and earned $${p.tips.toFixed(2)} in tips.`).join(' ')
   } else {
     $('verdict').textContent = `${placeOf(race.me)} place`
-    $('tips').textContent = `Your passengers tipped $${race.tips.toFixed(2)}.`
+    $('tips').textContent = race.me.state.single ? `${cast[who].name} earned $${race.tips.toFixed(2)} in tips.` : `Your passengers tipped $${race.tips.toFixed(2)}.`
   }
   $('table').replaceChildren(...order.map((r, i) => {
     const time = r.finish === null ? 'Still racing' : i ? `+${(r.finish - order[0].finish!).toFixed(2)}` : clock(r.finish)
@@ -432,6 +433,7 @@ function pick(i: number, quietly = false) {
     race.me.color = cast[i].color
   }
   cart.choose(cast[i])
+  if (!turn) spirit.choose(cast[i])
   tiles.forEach((b, k) => {
     b.setAttribute('aria-checked', String(k === i))
     b.tabIndex = k === i ? 0 : -1
@@ -691,7 +693,7 @@ function follow(v: View, wasJack: boolean) {
   if (me.before.flight && !r.flight) {
     const a = axle(r)
     for (let i = 0; i < 10; i++) {
-      const side = i % 2 ? 0.8 : -0.8
+      const side = i % 2 ? halfTrack(r) : -halfTrack(r)
       fx.puff(a.x + cos(r.tow) * side, a.z - sin(r.tow) * side, dustColor[surfaceAt(r.towSpot)], r.vx, r.vz)
     }
     v.shake = max(v.shake, 0.22)
@@ -739,7 +741,8 @@ function yelling(v: View, ear: Ear, width: number) {
     bubble.style.setProperty('--own', tint(by.color))
   }
   // Over a rival's head, but across the player's own carriage, clear of the road.
-  spotted.set(x - (own ? sin(tow) * 2.2 : 0), by.state.height + (own ? 1.5 : 3.1), z - (own ? cos(tow) * 2.2 : 0)).project(v.camera)
+  const { single } = by.state, behind = own ? (single ? 0.6 : 2.2) : 0
+  spotted.set(x - sin(tow) * behind, by.state.height + (own ? (single ? 1 : 1.5) : single ? 2.3 : 3.1), z - cos(tow) * behind).project(v.camera)
   // Someone behind the camera yells from the edge of the screen, and nobody from under a thumb.
   const seen = spotted.z < 1 && abs(spotted.x) < 1, middle = bubble.offsetWidth / 2 + 12, [left, right] = pad.on ? [0.22, 0.74] : [0, 1]
   const px = seen ? ((spotted.x + 1) / 2) * width : own ? width / 2 : from.side < 0 ? 0 : width, py = seen ? ((1 - spotted.y) / 2) * innerHeight : innerHeight * (pad.on ? 0.97 : 0.6)
@@ -753,7 +756,7 @@ function voiced(ears: Ear[]) {
   yell.heard = true
   const { by, line } = yell.shout, own = !by.driver
   const from = nearest(ears, by.state, earshot)
-  audio.shout(line, banter.voice(by), own ? 0.75 : from.near ** 0.7, own ? 0 : from.side)
+  audio.shout(line, banter.voice(by), own ? 0.75 : from.near ** 0.7, own ? 0 : from.side, own ? driverOf(by).pitch : 1)
 }
 const nearest = (ears: Ear[], o: { x: number; z: number }, reach: number) => ears.map((e) => e(o, reach)).reduce((a, b) => (b.near > a.near ? b : a))
 /** Fruit that lands: pulp, juice and a stain. */
@@ -819,10 +822,10 @@ function tracks({ n }: View) {
     a = axle(r)
   const slip = v > 4 ? abs(wrap(r.heading - atan2(r.vx, r.vz))) : 0
   const bikeSlides = slip > 0.16,
-    towSlides = abs(r.slide) > 3.4
-  const lx = cos(r.tow) * 0.8,
-    lz = -sin(r.tow) * 0.8
-  fx.mark(wheel, r.x - sin(r.heading) * 0.62, r.z - cos(r.heading) * 0.62, r.heading, bikeSlides)
+    towSlides = r.single ? bikeSlides : abs(r.slide) > 3.4
+  const lx = cos(r.tow) * halfTrack(r),
+    lz = -sin(r.tow) * halfTrack(r)
+  fx.mark(wheel, r.x - sin(r.heading) * 0.62, r.z - cos(r.heading) * 0.62, r.heading, bikeSlides && !r.single)
   fx.mark(wheel + 1, a.x + lx, a.z + lz, r.tow, towSlides)
   fx.mark(wheel + 2, a.x - lx, a.z - lz, r.tow, towSlides)
   const kind = surfaceAt(r.towSpot),
@@ -898,7 +901,7 @@ function frame(alpha: number, elapsed: number, now: number) {
     others: heard.slice(0, 2),
     band: nearest(ears, stage, 75),
     score: race.solo || lobby || showroom ? undefined : { countdown: race.countdown, last: race.players.some((p) => p.finish === null && p.laps.lap === lapsToRun), over: race.over },
-    speed: film ? 0 : v, throttle: film ? 0 : main.throttle, airborne: !!r.flight, boosting: !film && r.boosting, surface: surfaceAt(r.towSpot),
+    speed: film ? 0 : v, throttle: film ? 0 : main.throttle, small: r.single, airborne: !!r.flight, boosting: !film && r.boosting, surface: surfaceAt(r.towSpot),
     slip: film ? 0 : clamp((slip - 0.12) * 2.2, 0, 1), slide: film ? 0 : clamp((slide - 2.6) / 6, 0, 1),
     jungle: samples[r.spot.i].surface === 'stone' ? 0.25 : 1,
   })
@@ -942,10 +945,12 @@ function shoot(view: View, { pose, poses, others, carts, ear, film, lobby, showr
     // Round the front of the player's remork, from the middle of the road, with
     // room for the words on the left and the portraits below.
     whirl -= whirl * damp(6.5, elapsed)
-    const turn = pose.heading + 0.5 + 0.13 * sin(now * 0.5) + whirl * 1.1, far = leaving ? 3.5 : 4.4
+    // A stroller is smaller, so the camera comes closer and lower.
+    const small = !!cast[chosen()].stroller
+    const turn = pose.heading + 0.5 + 0.13 * sin(now * 0.5) + whirl * 1.1, far = (leaving ? 3.5 : 4.4) * (small ? 0.8 : 1)
     showed += (far - showed) * damp(5, elapsed)
-    eye.set(pose.x + sin(turn) * showed, 1.5, pose.z + cos(turn) * showed)
-    gaze.set(pose.x - sin(pose.heading) * 0.35, 1.12, pose.z - cos(pose.heading) * 0.35)
+    eye.set(pose.x + sin(turn) * showed, small ? 1.3 : 1.5, pose.z + cos(turn) * showed)
+    gaze.set(pose.x - sin(pose.heading) * 0.35, small ? 0.84 : 1.12, pose.z - cos(pose.heading) * 0.35)
   } else if (lobby) {
     // The grid from behind, with the player's remork on the right.
     const t = now * 0.09, from = point(length - 39 + 0.8 * sin(t), 0.8 + 0.7 * sin(t * 0.7)), way = facing(length - 23.5) + 0.02 + 0.03 * sin(t)
@@ -964,13 +969,19 @@ function shoot(view: View, { pose, poses, others, carts, ear, film, lobby, showr
   } else if (inside) {
     carts[n].root.updateMatrixWorld(true)
     carts[n].seat.localToWorld(eye.set(0.02, 0.7, 0.1))
-    carts[n].seat.localToWorld(gaze.set(0.75, 0.1, 9))
+    carts[n].seat.localToWorld(gaze.set(r.single ? 0 : 0.75, 0.1, 9))
     gaze.lerp(new T.Vector3(pose.x + sin(swing) * 14, 1, pose.z + cos(swing) * 14), 0.45)
   } else {
     const lift = pose.height ?? 0
-    const back = 8.3 + v * 0.03 + lift * 0.38,
+    const back = (r.single ? 6.4 : 8.3) + v * 0.03 + lift * 0.38,
       into = swing + clamp(r.yaw * 0.1, -0.16, 0.16)
-    eye.set(pose.x - sin(swing) * back, 3.15 + v * 0.012 + lift * 0.61, pose.z - cos(swing) * back)
+    // No carriage keeps others out of the picture behind a stroller, so look over them.
+    const close = r.single && [...poses, ...others].some((o) => {
+      const dx = pose.x - o.x, dz = pose.z - o.z, behind = dx * sin(swing) + dz * cos(swing)
+      return o !== pose && behind > 0.5 && behind < back + 1 && abs(dx * cos(swing) - dz * sin(swing)) < 2.2
+    })
+    view.crowd += (+close - view.crowd) * damp(3, elapsed)
+    eye.set(pose.x - sin(swing) * back, (r.single ? 2.75 + 1.5 * view.crowd : 3.15) + v * 0.012 + lift * 0.61, pose.z - cos(swing) * back)
     gaze.set(pose.x + sin(into) * 6, 1.25 + lift * 0.7, pose.z + cos(into) * 6)
   }
   camera.position.set(eye.x + jolt(), eye.y + jolt(), eye.z + jolt())
@@ -1017,7 +1028,8 @@ function shoot(view: View, { pose, poses, others, carts, ear, film, lobby, showr
   rest.forEach((racer, i) => {
     const o = racer.driver ? others[race.rivals.indexOf(racer)] : poses[race.players.indexOf(racer)]
     const d = hypot(o.x - camera.position.x, o.z - camera.position.z), t = show.tags[i]
-    spotted.set(o.x - sin(o.tow) * 1.5, (o.height ?? 0) + 2.75, o.z - cos(o.tow) * 1.5).project(camera)
+    const { single } = racer.state, mid = single ? 0.45 : 1.5
+    spotted.set(o.x - sin(o.tow) * mid, (o.height ?? 0) + (single ? 2.1 : 2.75), o.z - cos(o.tow) * mid).project(camera)
     t.hidden = d > 45 || spotted.z > 1 || abs(spotted.x) > 1.05 || over
     if (t.hidden) return
     t.classList.toggle('aim', racer === mark && me.fruit > 0)
@@ -1077,7 +1089,7 @@ async function start() {
         screens.close()
         race.countdown = 0
         race.racers.forEach((r, i) => {
-          r.state = put((s + (i ? 1 + i * 4 : 0)) % length, i % 2 ? 2 : -2)
+          r.state = put((s + (i ? 1 + i * 4 : 0)) % length, i % 2 ? 2 : -2, r.state.single)
           r.before = { ...r.state }
           r.laps = new Laps(r.state.spot.s)
         })
@@ -1085,7 +1097,7 @@ async function start() {
       },
       put(s: number) {
         if (!race.solo || demo) begin('trial')
-        race.me.state = put(s)
+        race.me.state = put(s, 0, race.me.state.single)
         race.me.before = { ...race.me.state }
         race.me.laps = new Laps(s, best)
         tape.clear()

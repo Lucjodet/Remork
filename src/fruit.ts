@@ -42,8 +42,12 @@ export function target<R extends Thrower>(me: R, all: R[]): R | null {
   }
   return best
 }
-/** The hand of a passenger as they let go; `side` is 1 for the left seat. */
+/** The hand of a passenger, or of whoever is in the stroller, as they let go; `side` is 1 for the left seat. */
 export function hand(r: Remork, side: number) {
+  if (r.single) {
+    const s = sin(r.heading), c = cos(r.heading), back = 0.2
+    return { x: r.x + c * 0.24 * side - s * back, y: r.height + 1.18, z: r.z - s * 0.24 * side - c * back }
+  }
   const a = axle(r)
   return { x: a.x + cos(r.tow) * 0.7 * side - sin(r.tow) * 0.38, y: r.height + 1.78, z: a.z - sin(r.tow) * 0.7 * side - cos(r.tow) * 0.38 }
 }
@@ -63,9 +67,10 @@ export function fly<R extends Thrower>(f: Fruit<R>, all: R[], dt: number): R | '
   f.vy -= gravity * dt
   for (const o of all) {
     const y = f.y - o.state.height
-    if (o === f.by || o.finish !== null || y < 0 || y >= 2.35) continue
+    const { single } = o.state
+    if (o === f.by || o.finish !== null || y < 0 || y >= (single ? 1.6 : 2.35)) continue
     const a = axle(o.state)
-    if (hypot(f.x - o.state.x, f.z - o.state.z) < 0.8 && y < 1.9 || hypot(f.x - a.x, f.z - a.z) < 1.15) return o
+    if (hypot(f.x - o.state.x, f.z - o.state.z) < 0.8 && y < 1.9 || hypot(f.x - a.x, f.z - a.z) < (single ? 0.8 : 1.15)) return o
   }
   return f.y <= 0.08 ? 'ground' : null
 }

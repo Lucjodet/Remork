@@ -13,6 +13,7 @@ export interface Heard {
   speed: number // m/s
   throttle: number
   boosting: boolean
+  small?: boolean // a strimmer's motor instead of a motorbike's
   airborne?: boolean
   slip: number // 0..1, bike tyres
   slide: number // 0..1, carriage tyres
@@ -207,9 +208,9 @@ export function mix(ctx: BaseAudioContext) {
     update(h: Heard) {
       perform(h)
       const { rpm } = revs(h.speed), load = h.boosting ? 1 : h.throttle
-      ramp(motor.playbackRate, (rpm + (h.boosting ? 900 : 0)) / 120 / fire, 0.06)
-      ramp(muffler.frequency, 420 + 900 * load + rpm * 0.16)
-      ramp(engineGain.gain, 0.2 + 0.17 * load)
+      ramp(motor.playbackRate, ((rpm + (h.boosting ? 900 : 0)) / 120 / fire) * (h.small ? 1.7 : 1), 0.06)
+      ramp(muffler.frequency, (420 + 900 * load + rpm * 0.16) * (h.small ? 1.6 : 1))
+      ramp(engineGain.gain, (0.2 + 0.17 * load) * (h.small ? 0.6 : 1))
       ramp(raspGain.gain, (0.02 + 0.07 * load + (h.boosting ? 0.08 : 0)) * clamp(rpm / 6000, 0, 1.2))
       others.forEach((o, i) => {
         const r = h.others?.[i]
@@ -289,7 +290,7 @@ export function mix(ctx: BaseAudioContext) {
       for (let k = 0; k < 4; k++) burst(at + 0.04 + 0.035 * k + 0.02 * rnd(), 0.05, 1100 + 900 * rnd(), 3, 0.32 * near)
     },
     /** A driver yelling one of the insults, with the temple walls answering. */
-    shout(line: number, voice: number, near: number, side: number) {
+    shout(line: number, voice: number, near: number, side: number, pitch = 1) {
       const clip = calls[voice][line]
       if (!songs || !clip) return
       const [from, long] = clip, at = ctx.currentTime + 0.01, pan = ctx.createStereoPanner(), source = ctx.createBufferSource()
@@ -299,11 +300,12 @@ export function mix(ctx: BaseAudioContext) {
       delay.delayTime.value = 0.17
       delay.connect(filter('lowpass', 1800, 0.5, echo))
       source.buffer = songs.shouts
+      source.playbackRate.value = pitch
       source.connect(direct)
       source.connect(delay)
       source.start(at, max(0, from - 0.04), long + 0.12)
       source.onended = () => setTimeout(() => pan.disconnect(), 400)
-      yelled = at + long
+      yelled = at + long / pitch
     },
     /** A fruit dropped into the basket. */
     restock() {
@@ -367,7 +369,7 @@ export function sound(muted: boolean, tuneful = true) {
     },
     toss: (near: number) => { if (ctx?.state === 'running' && near > 0.02) live!.toss(near) },
     splat: (near: number) => { if (ctx?.state === 'running' && near > 0.02) live!.splat(near) },
-    shout: (line: number, voice: number, near: number, side: number) => { if (ctx?.state === 'running' && near > 0.02) live!.shout(line, voice, near, side) },
+    shout: (line: number, voice: number, near: number, side: number, pitch = 1) => { if (ctx?.state === 'running' && near > 0.02) live!.shout(line, voice, near, side, pitch) },
     restock: () => { if (ctx?.state === 'running') live!.restock() },
     pick: (sure: boolean) => { if (ctx?.state === 'running') live!.pick(sure) },
     boost: () => { if (ctx?.state === 'running') live!.boost() },

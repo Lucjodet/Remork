@@ -70,7 +70,7 @@ Tap Drift on the ramp or early in the jump. On touchscreens the button changes t
 
 ## Drivers
 
-**Race** and **Time trial** first ask who drives: Kosal, Sotheara, Sophak, Oddom or Visoth. Left and right choose, Enter starts; with a mouse or a thumb, a second tap on the same portrait starts too. The game remembers the choice. The five are invented people, each with strengths, weaknesses and one special skill:
+**Race** and **Time trial** first ask who drives: Kosal, Sotheara, Sophak, Oddom, Visoth or Samma. Left and right choose, Enter starts; with a mouse or a thumb, a second tap on the same portrait starts too. The game remembers the choice. The six are invented people, each with strengths, weaknesses and one special skill:
 
 | Driver | Speed | Pickup | Corners | Steady | Fruit | Special skill |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -79,12 +79,15 @@ Tap Drift on the ramp or early in the jump. On touchscreens the button changes t
 | Sophak | 2 | 3 | 5 | 3 | 2 | Grass cutter: grass hardly slows the remork |
 | Oddom | 3 | 5 | 3 | 1 | 3 | Always late: sets off with a full tank of boost |
 | Visoth | 5 | 3 | 1 | 3 | 3 | Long sprint: boost lasts a third longer |
+| Samma | 2 | 4 | 3 | 5 | 1 | No carriage: nothing to jackknife, and it fits through small gaps |
 
-A rating of 3 is the standard remork. Steady is how firmly the carriage follows and how far it may swing before it folds; Fruit is the number in the basket at the start and how well the passengers aim. Everyone has 15 points. `src/skills.ts` turns ratings into handling, on top of the values in the tuning panel, so the bars on the screen are the real thing. Rivals keep their own habits. Each driver has a best lap and a ghost on every track; the best finish at each level is shared. `TRACK=taprohm npx vitest run --dir tools skills --silent=false` prints lap times and races for all five after a change.
+Samma is a baby in a motorised stroller instead of a remork. `src/stroller.ts` builds it, and `single` on the driver's skill tells the physics that nothing is towed: the stroller is shorter and narrower, and a lower target. Samma throws the fruit, and C shows the road from the seat.
 
-`src/drivers.ts` holds their ratings, clothes, hair, faces and the colours of their remorks. `src/people.ts` dresses them and `src/vehicle.ts` repaints the remork, so a new driver needs no new model. After changing one, run `npm run bake:portraits` to retake the portraits on their tiles (`src/assets/drivers.webp`).
+A rating of 3 is the standard remork. Steady is how firmly the carriage follows and how far it may swing before it folds; Fruit is the number in the basket at the start and how well the passengers aim. Everyone has 15 points. `src/skills.ts` turns ratings into handling, on top of the values in the tuning panel, so the bars on the screen are the real thing. Rivals keep their own habits. Each driver has a best lap and a ghost on every track; the best finish at each level is shared. `TRACK=taprohm npx vitest run --dir tools skills --silent=false` prints lap times and races for everyone after a change.
 
-`npm run preview:photos` (Mac only) makes portraits from the images in `photos/`, named after the drivers, and writes `photos/portraits.webp` for previewing in `npm run dev`. Copying it to `src/assets/drivers.webp` updates the portraits in the built game as well. Publishing photographs of people needs a licence and their consent.
+`src/drivers.ts` holds their ratings, clothes, hair, faces and the colours of their remorks. `src/people.ts` dresses them and `src/vehicle.ts` repaints the remork, so a new driver on a remork needs no new model. `npm run bake:portraits` replaces every portrait on the tiles (`src/assets/drivers.webp`) with pictures of the game's own models.
+
+`npm run preview:photos` (Mac only) makes portraits from the images in `photos/`, named after the drivers, and writes `photos/portraits.webp` for previewing in `npm run dev`. Copying it to `src/assets/drivers.webp` updates the portraits in the built game as well. Publishing photographs of people needs a licence and their consent. `photos/samma.jpg` is a generated picture of nobody real.
 
 ## Phones
 
@@ -115,7 +118,7 @@ The five rivals drive the same physics as you, through the same controls. `src/r
 | `roots.glb` | Four great trees with their roots, at two distances | 3,600 to 19,000, and 800 to 4,000 | 0.4 MB |
 | `vista.webp` | Bayon from afar, for the end of the avenue | | 0.03 MB |
 | `trees.glb` | Five trees at three distances | about 26,000 → 7,000, 800 and 2 each | 1.6 MB |
-| `riders.glb` | The rivals' driver, two bodies for the player's five drivers and two passengers, with bending arms, at two distances and a shadow shape, and seven faces | about 17,000, 5,000 and 800 each | 1.4 MB |
+| `riders.glb` | The rivals' driver, two bodies for the player's five adult drivers and two passengers, with bending arms, at two distances and a shadow shape, and seven faces | about 17,000, 5,000 and 800 each | 1.4 MB |
 | `crowd.glb` | Three stalls with sellers, six spectators, the band's players | see the bake log | 1.4 MB |
 | `sky.jpg`, `leaves.webp` | Bayon's sky and undergrowth | | 0.5 MB |
 | `boxing.m4a`, `band.m4a` | Race music and the roadside band | | 1.2 MB |
@@ -155,9 +158,10 @@ The drivers' shouts (`shouts.m4a`) were made with [VoxPocket](https://huggingfac
 | `src/race.ts`, `src/rivals.ts`, `src/line.ts` | Start, positions, finish and tips; how rivals drive; the racing line |
 | `src/laps.ts`, `src/ghost.ts`, `src/autopilot.ts` | Timing and splits; recording and replaying the best lap; a simple driver |
 | `src/fruit.ts`, `src/orchard.ts` | Who gets fruit thrown at them, how it flies and what it does; how it looks |
-| `src/drivers.ts`, `src/skills.ts` | The five drivers to choose from: names, clothes, paint and ratings; what a rating is worth |
+| `src/drivers.ts`, `src/skills.ts` | The six drivers to choose from: names, clothes, paint and ratings; what a rating is worth |
 | `src/people.ts` | The riders: skin, cloth and straw, bending arms, throwing |
 | `src/vehicle.ts`, `src/workshop.ts` | The remork; the kit that builds its parts |
+| `src/stroller.ts` | Samma's stroller, and Samma |
 | `src/surface.ts` | What the remorks are made of: enamel, canvas, vinyl, steel, wood and rubber, with wear, dust and shade |
 | `src/fleet.ts` | All five rivals in about a dozen draw calls |
 | `src/sound.ts` | Engine, tyres, forest, bell and xylophone, all synthesised; plays the two recordings and the shouts |
