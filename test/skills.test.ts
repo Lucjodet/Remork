@@ -4,7 +4,7 @@ import { abs, atan2 } from '../src/math'
 import { put, Race } from '../src/race'
 import { idle, speedOf, step, type Input } from '../src/remork'
 import { handling, ratings, stock, wild, type Skill } from '../src/skills'
-import { defaults, type Tuning } from '../src/tuning'
+import { defaults, hitchLimit, ranges, type Tuning } from '../src/tuning'
 
 const dt = 1 / 120
 const skill = (name: string) => cast.find((d) => d.name === name)!.skill
@@ -46,6 +46,12 @@ describe('ratings', () => {
     const race = alone(skill('Visoth'))
     run(race, 1, { throttle: 1 })
     expect(race.me.tuning).toEqual(tuned(skill('Visoth')))
+  })
+  it('keep the jackknife angle reachable at the highest setting', () => {
+    const base = { ...defaults, jackknife: ranges.jackknife[1] }
+    expect(base.jackknife).toBe(hitchLimit)
+    expect(handling(base, skill('Kosal'), { ...base }).jackknife).toBe(hitchLimit)
+    expect(handling(base, skill('Sotheara'), { ...base }).jackknife).toBeLessThan(hitchLimit)
   })
   it('can be felt: top speed, pickup, corners and the carriage', () => {
     const fast = (s: Skill, seconds: number) => speedOf(run(alone(s), seconds, { throttle: 1 }))

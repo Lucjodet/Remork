@@ -26,9 +26,22 @@ export interface Heard {
   /** Set in a race, which has music; `countdown` is in seconds. */
   score?: { countdown: number; last: boolean; over: boolean }
 }
-export interface Songs { boxing: AudioBuffer; band: AudioBuffer; shouts: AudioBuffer }
-export async function recordings(ctx: BaseAudioContext): Promise<Songs> {
-  const [boxing, band, shouts] = await Promise.all([boxingFile, bandFile, shoutFile].map(async (f) => ctx.decodeAudioData(await (await fetch(f)).arrayBuffer())))
+export interface Songs { boxing?: AudioBuffer; band?: AudioBuffer; shouts?: AudioBuffer }
+export async function recordings(ctx: Pick<BaseAudioContext, 'decodeAudioData'>): Promise<Songs> {
+  // A missing file or unsupported recording should only silence that part of the mix.
+  const decode = async (name: string, file: string) => {
+    try {
+      const response = await fetch(file)
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      return await ctx.decodeAudioData(await response.arrayBuffer())
+    } catch (error) {
+      console.warn(`Could not load ${name}.`, error)
+      return undefined
+    }
+  }
+  const [boxing, band, shouts] = await Promise.all([
+    decode('race music', boxingFile), decode('roadside band', bandFile), decode('driver voices', shoutFile),
+  ])
   return { boxing, band, shouts }
 }
 // Speeds where the four-speed gearbox changes up, m/s.
@@ -183,7 +196,7 @@ export function mix(ctx: BaseAudioContext) {
     if (!songs) return
     if (!s || s.over || s.countdown > counted + 0.05) hush(s?.over ? 1.6 : 0.2)
     counted = s?.countdown ?? 0
-    if (s && !s.over) {
+    if (songs.boxing && s && !s.over) {
       if (!piece) {
         const fade = gain(1, score), { cue, from } = cues.boxing
         piece = { source: play(songs.boxing, cues.boxing, s.countdown > 0 ? max(0, cue - s.countdown) : from, fade), fade }
@@ -191,7 +204,7 @@ export function mix(ctx: BaseAudioContext) {
       // The last lap plays a little faster.
       ramp(piece.source.playbackRate, s.last ? 1.06 : 1, 0.6)
     }
-    const near = band?.near ?? 0
+    const near = songs.band && band ? band.near : 0
     // One music gives way to the other.
     ramp(score.gain, 0.45 * (1 - 0.85 * min(1, near * 1.6)) * (ctx.currentTime < yelled ? 0.55 : 1), ctx.currentTime < yelled ? 0.06 : 0.25)
     ramp(bandGain.gain, 1.1 * near ** 1.5, 0.12)
@@ -202,7 +215,7 @@ export function mix(ctx: BaseAudioContext) {
     out,
     load(s: Songs) {
       songs = s
-      play(s.band, cues.band, 0, bandGain)
+      if (s.band) play(s.band, cues.band, 0, bandGain)
     },
     music(on: boolean) { ramp(music.gain, on ? 1 : 0, 0.08) },
     update(h: Heard) {
@@ -292,7 +305,7 @@ export function mix(ctx: BaseAudioContext) {
     /** A driver yelling one of the insults, with the temple walls answering. */
     shout(line: number, voice: number, near: number, side: number, pitch = 1) {
       const clip = calls[voice][line]
-      if (!songs || !clip) return
+      if (!songs?.shouts || !clip) return
       const [from, long] = clip, at = ctx.currentTime + 0.01, pan = ctx.createStereoPanner(), source = ctx.createBufferSource()
       const direct = gain(1.7 * near, pan), echo = gain(0.25 * near, pan), delay = ctx.createDelay(0.5)
       pan.pan.value = side * 0.7
@@ -330,30 +343,46 @@ export function mix(ctx: BaseAudioContext) {
 /** Live sound. Browsers only allow it after a key, click or tap. */
 export function sound(muted: boolean, tuneful = true) {
   let still = false // paused
+  let hasMusic = true
   let ctx: AudioContext | undefined, live: ReturnType<typeof mix> | undefined
+  const listeners = new AbortController(), { signal } = listeners
+  const stop = () => {
+    listeners.abort()
+    if (ctx && ctx.state !== 'closed') ctx.close().catch((error) => console.warn('Could not close audio.', error))
+  }
   const level = () => live && ctx && live.out.gain.setTargetAtTime(muted ? 0 : 0.8, ctx.currentTime, 0.04)
   /** Build everything while the game loads, so the first key press is instant. */
-  const prepare = async () => {
-    if (ctx) return
+  const build = async () => {
     ctx = new AudioContext()
     const made = live = mix(ctx)
     level()
     made.music(tuneful)
-    await recordings(ctx).then(made.load, (e) => console.error('The music did not load.', e))
+    const songs = await recordings(ctx)
+    hasMusic = !!(songs.boxing || songs.band)
+    if (!signal.aborted) made.load(songs)
   }
+  let ready: Promise<void> | undefined
+  const prepare = () => ready ??= build().catch((error) => {
+    console.warn('Sound is unavailable.', error)
+    stop()
+  })
   const wake = () => {
+    if (signal.aborted) return Promise.resolve()
     if (!ctx) prepare()
     // Resolves once sound can be heard; the first key press has to wait for that.
-    return ctx!.state !== 'running' && !document.hidden && !still ? ctx!.resume() : Promise.resolve()
+    return ctx && ctx.state !== 'running' && !document.hidden && !still ? ctx.resume() : Promise.resolve()
   }
   // Phones only let a finished tap start the sound.
-  for (const e of ['keydown', 'pointerdown', 'pointerup', 'touchend', 'click']) addEventListener(e, wake)
-  document.addEventListener('visibilitychange', () => (document.hidden || still ? ctx?.suspend() : ctx?.resume()))
+  for (const e of ['keydown', 'pointerdown', 'pointerup', 'touchend', 'click']) addEventListener(e, wake, { signal })
+  document.addEventListener('visibilitychange', () => (document.hidden || still ? ctx?.suspend() : ctx?.resume()), { signal })
   return {
+    get available() { return !signal.aborted },
+    get musicAvailable() { return !signal.aborted && hasMusic },
     get muted() { return muted },
     get state() { return ctx?.state },
     prepare,
     wake,
+    stop,
     toggle() { muted = !muted; level(); return muted },
     get music() { return tuneful },
     toggleMusic() { tuneful = !tuneful; live?.music(tuneful); return tuneful },
@@ -363,6 +392,7 @@ export function sound(muted: boolean, tuneful = true) {
     count: (go: boolean) => { if (ctx?.state === 'running') live!.count(go) },
     finish: (place: number) => { if (ctx?.state === 'running') live!.finish(place) },
     pause(on: boolean) {
+      if (signal.aborted) return
       still = on
       if (on) ctx?.suspend()
       else if (!document.hidden) ctx?.resume()

@@ -3,6 +3,7 @@
 // courses.ts. The choice is made once, when the page loads.
 import { CatmullRomCurve3, Vector3 } from 'three'
 import { courses, type Course } from './courses'
+import { readSaved } from './storage'
 import { abs, clamp, hypot, lerp, random, sign } from './math'
 
 export type Surface = 'stone' | 'dirt' | 'mud' | 'grass'
@@ -15,14 +16,10 @@ export const surfaces: Record<Surface, { grip: number; drag: number; color: numb
 
 export const trackKey = 'remork.track'
 function pick(): Course {
-  let id: unknown
-  try {
-    // Tests name a track on globalThis; the page reads ?track= or the saved choice.
-    id = (globalThis as { remorkTrack?: string }).remorkTrack ?? new URLSearchParams(location.search).get('track') ?? JSON.parse(localStorage.getItem(trackKey) ?? 'null')
-  } catch {
-    // No page or no storage: the first track.
-  }
-  return courses[id as keyof typeof courses] ?? courses.bayon
+  // Tests name a track on globalThis; the page reads ?track= or the saved choice.
+  const query = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('track')
+  const id = (globalThis as { remorkTrack?: string }).remorkTrack ?? query ?? readSaved(trackKey)
+  return typeof id === 'string' && Object.hasOwn(courses, id) ? courses[id as keyof typeof courses] : courses.bayon
 }
 export const course = pick()
 const { knots } = course

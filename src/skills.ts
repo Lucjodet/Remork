@@ -1,7 +1,7 @@
 // What each driver is good and bad at. Every rating runs from 1 to 5 and 3 is
 // the standard remork, so the bars on the driver screen are the real handling.
 // All drivers share out the same number of points, and each has one special skill.
-import type { Tuning } from './tuning'
+import { hitchLimit, type Tuning } from './tuning'
 
 export const ratings = ['speed', 'pickup', 'corners', 'steady', 'fruit'] as const
 export type Rating = (typeof ratings)[number]
@@ -36,6 +36,7 @@ export function handling(base: Tuning, skill: Skill, out: Tuning) {
     const by = point[r as Rating]!, d = skill.rated[r as Rating] - 3
     for (const k in by) out[k as keyof Tuning] *= 1 + d * by[k as keyof Tuning]!
   }
+  out.jackknife = Math.min(hitchLimit, out.jackknife)
   out.grass *= skill.grass ?? 1
   return out
 }

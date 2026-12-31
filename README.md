@@ -23,6 +23,8 @@ The game opens on its title, with a race that drives itself behind it (`src/attr
 
 The build puts the script at the end of the page (`vite.config.ts`), so the loading screen and its progress bar show while the rest is still downloading.
 
+If WebGL 2 cannot start, a track fails to load or the game stops unexpectedly, **Reload game** restarts the page. Reloading ends the current race and keeps your saved records and preferences.
+
 ## Controls
 
 | Action | Keyboard | Gamepad |
@@ -44,6 +46,8 @@ The build puts the script at the end of the page (`vite.config.ts`), so the load
 On a phone or tablet, slide your left thumb to steer; the remork accelerates by itself. The right thumb has Throw, Boost, Brake and Drift, and can roll from one to the next. Boost fills with gold as tips come in, and Throw turns gold when a rival is in range. Phones are played sideways. A key or a gamepad hides the touch controls until the next touch.
 
 Drifting fills the tip meter quickly and clean driving fills it slowly. Hitting things, other remorks included, and jackknifing drain it. Menus work with the arrows and Enter, a gamepad or a mouse. The best lap and its ghost are saved in the browser, only on the default handling and never from the autopilot. The same goes for your best finish at each level. Each track keeps its own records, with a best lap for each driver. Choosing another track reloads the page, because only one track's scenery is loaded at a time.
+
+The hitch can bend up to 82°. The jackknife slider and each driver's Steady bonus respect that limit. Older settings above the limit load at 82°.
 
 ## Two players
 
@@ -143,6 +147,8 @@ Everything else is made in code: road, water, moat, laterite walls, rails, grass
 
 ## Licences
 
+This repository does not specify a licence for the game’s source code. The following credits and licences cover the named assets.
+
 The temple's textures adapt 181 Creative Commons photographs by 23 people, listed in the game under **Credits** and in `src/credits.json`. Keep that list with any copy you share. The adapted textures carry CC BY-SA 4.0.
 
 Both recordings were uploaded as CC0 (public domain): [Kun Khmer fight music](https://commons.wikimedia.org/wiki/File:Kun_Khmer_fight_music.wav) by Kke802 on Wikimedia Commons, and [musicians near Neak Pean temple](https://freesound.org/people/rucisko/sounds/469546/) by rucisko on Freesound. The musicians are not named. The boxing track's page says little about its origin, and it has not been confirmed with the uploader.
@@ -157,7 +163,7 @@ The drivers' shouts (`shouts.m4a`) were made with [VoxPocket](https://huggingfac
 | `src/track.ts` | The chosen track's centre line, walls and obstacles. Everything else derives from this |
 | `src/jump.ts`, `src/ramp.ts` | Takeoff, airtime, tricks and the painted ramp |
 | `src/remork.ts` | Bike, carriage and collisions, stepped at 120 Hz with no rendering code |
-| `src/tuning.ts` | Every handling number, its default and slider range |
+| `src/tuning.ts` | Handling sliders, default values and the hitch limit |
 | `src/race.ts`, `src/rivals.ts`, `src/line.ts` | Start, positions, finish and tips; how rivals drive; the racing line |
 | `src/laps.ts`, `src/ghost.ts`, `src/autopilot.ts` | Timing and splits; recording and replaying the best lap; a simple driver |
 | `src/fruit.ts`, `src/orchard.ts` | Who gets fruit thrown at them, how it flies and what it does; how it looks |
@@ -167,7 +173,7 @@ The drivers' shouts (`shouts.m4a`) were made with [VoxPocket](https://huggingfac
 | `src/stroller.ts` | Samma's stroller, and how Samma moves |
 | `src/surface.ts` | What the remorks are made of: enamel, canvas, vinyl, steel, wood and rubber, with wear, dust and shade |
 | `src/fleet.ts` | All five rivals in about a dozen draw calls |
-| `src/sound.ts` | Engine, tyres, forest, bell and xylophone, all synthesised; plays the two recordings and the shouts |
+| `src/sound.ts` | Synthesised effects and independent loading of race music, roadside band and voices |
 | `src/banter.ts` | Who yells which insult at whom, and when |
 | `src/attract.ts` | The camera shots of the race behind the title |
 | `src/band.ts` | The roadside band and its shelter |
@@ -181,7 +187,11 @@ The drivers' shouts (`shouts.m4a`) were made with [VoxPocket](https://huggingfac
 | `src/device.ts`, `src/touch.ts` | Which picture a device gets; steering and buttons for thumbs |
 | `src/block.ts` | One stone block, rounded on computers and plain on phones |
 | `src/hud.ts` | Everything written over the picture, once for each player |
-| `src/main.ts`, `src/controls.ts`, `src/menu.ts`, `src/panel.ts`, `src/credits.ts` | Loop, camera, HUD, input, screens, sliders, credits |
+| `src/main.ts` | Game setup, race and menu transitions, rendering and error recovery |
+| `src/loop.ts` | Fixed physics steps, frame timing and adaptive resolution |
+| `src/camera.ts`, `src/minimap.ts` | Camera views for each player and the shared map |
+| `src/records.ts`, `src/storage.ts` | Best finishes, personal bests, ghosts and saved preferences |
+| `src/controls.ts`, `src/menu.ts`, `src/panel.ts`, `src/credits.ts` | Input, screens, sliders and credits |
 | `tools/bake/` | Asset step |
 | `tools/telemetry.test.ts` | Prints handling traces and compares driving styles |
 

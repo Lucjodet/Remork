@@ -4,69 +4,55 @@ import { autopilot } from './autopilot'
 import { stage } from './band'
 import { Banter, insults, type Shout } from './banter'
 import { poll, pressed, read, rumble, second, type Seat } from './controls'
+import { cameraView, moveCamera, type CameraView, type Shot } from './camera'
 import { credits } from './credits'
-import { detail, light, touch } from './device'
-import { cast, driverKey } from './drivers'
+import { detail, touch } from './device'
+import { cast } from './drivers'
 import { effects } from './effects'
 import { fleet } from './fleet'
 import { kinds, opening, windup } from './fruit'
-import { pack, replay, Tape, unpack, type Lap } from './ghost'
-import { abs, atan2, clamp, cos, damp, hypot, lerp, lerpAngle, max, min, PI, sin, wrap } from './math'
+import { replay, Tape } from './ghost'
+import { abs, atan2, clamp, cos, hypot, lerp, lerpAngle, max, min, sin, wrap } from './math'
 import { cell, clock, hud, swatch, tint, type Hud } from './hud'
 import { between } from './jump'
 import { menu } from './menu'
+import { drawMap } from './minimap'
 import { juice, orchard } from './orchard'
 import { file } from './library'
-import { loadTuning, panel, save } from './panel'
+import { loadTuning, panel } from './panel'
 import { facing, grid, lapsToRun, ordinal, put, Race, type News, type Racer } from './race'
+import { changedTrack, changeTrack, finishes, keys, personalBests, preferences } from './records'
 import { axle, halfTrack, speedOf } from './remork'
 import { levels, type Level } from './rivals'
 import { Laps } from './laps'
 import { daylight, look } from './look'
+import { dt, gameLoop, resolution } from './loop'
 import { scenery } from './scenery'
 import { labels, ratings } from './skills'
 import { sound } from './sound'
-import { city, courses, ruin } from './courses'
-import { course, length, outline, point, samples, surfaceAt, trackKey } from './track'
+import { save } from './storage'
+import { courses } from './courses'
+import { course, length, outline, samples, surfaceAt } from './track'
 import { pad, show, touchpad } from './touch'
 import { defaults } from './tuning'
 import { vehicle, type Pose } from './vehicle'
 
 declare global {
-  interface Window { remork?: any }
+  interface Window {
+    remork?: ReturnType<typeof debug> & { free?: [x: number, y: number, z: number, lookX: number, lookY: number, lookZ: number] }
+  }
 }
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E
 const query = new URLSearchParams(location.search)
 const auto = query.has('auto') // watch the autopilot drive: ?auto, ?auto=race or ?auto=two
-const dt = 1 / 120
-// Records belong to a track. The first track keeps the names it always had.
-const own = course.id === 'bayon' ? 'remork.' : `remork.${course.id}.`
-const lobbyView = course.lobby
-const muteKey = 'remork.muted',
-  musicKey = 'remork.music',
-  levelKey = 'remork.level',
-  mateKey = 'remork.driver.two', // the second player's driver
-  placesKey = own + 'places' // best finish on each level
 
 /** The bar on the loading screen, 0 to 1. The first part is the download (see index.html). */
 const loaded = (part: number) => $('bar').style.setProperty('--part', String(part))
-// Choosing another track loads the page again, which should not show the title twice.
-const movedKey = 'remork.moved'
-let moved = false
-try {
-  moved = sessionStorage.getItem(movedKey) === '1'
-  sessionStorage.removeItem(movedKey)
-} catch {
-  // No storage: start at the title.
-}
+const moved = changedTrack()
 
 // Scene
 const canvas = $<HTMLCanvasElement>('view')
-const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
-renderer.shadowMap.enabled = true
-renderer.shadowMap.type = T.PCFSoftShadowMap
-renderer.toneMapping = T.ACESFilmicToneMapping
-renderer.toneMappingExposure = 1.12
+let renderer: T.WebGLRenderer
 const scene = new T.Scene()
 const { sun, toSun } = daylight(scene)
 const site = scenery()
@@ -75,91 +61,27 @@ let bayon: Awaited<ReturnType<typeof look>>
 let cart: ReturnType<typeof vehicle>, cart2: ReturnType<typeof vehicle> | undefined, spirit: ReturnType<typeof vehicle>, pack5: ReturnType<typeof fleet>, fruit: ReturnType<typeof orchard>
 const fx = effects(scene)
 /** What one player sees: the whole screen, or half of it. */
-interface View {
-  n: 0 | 1 // which player
+interface View extends CameraView {
   show: Hud
-  camera: T.PerspectiveCamera
-  ride: boolean // the passengers' view
-  swing: number // where the camera looks
-  shake: number
-  crowd: number // 0 to 1: how far the camera has risen over someone close behind
   wrongWay: number
-  since: number // seconds since this player finished
   glee: number // seconds the passengers go on celebrating a hit
   rested: boolean // boost released since it last sounded
   throttle: number
 }
 const view = (n: 0 | 1, root: HTMLElement): View => ({
-  n, show: hud(root), camera: new T.PerspectiveCamera(62, 1, 0.1, 700),
-  ride: false, swing: 0, shake: 0, crowd: 0, wrongWay: 0, since: 0, glee: 0, rested: true, throttle: 0,
+  ...cameraView(n), show: hud(root), wrongWay: 0, glee: 0, rested: true, throttle: 0,
 })
 const half = document.querySelector<HTMLElement>('.hud')!, otherHalf = half.cloneNode(true) as HTMLElement
 half.after(otherHalf)
 const views = [view(0, half), view(1, otherHalf)] as const
 const [main] = views, { camera } = main
-let crisp = 1 // lowered on phones that cannot keep up
-function resize() {
-  renderer.setPixelRatio(min(devicePixelRatio, Math.sqrt((detail.pixels * crisp) / (innerWidth * innerHeight))))
-  renderer.setSize(innerWidth, innerHeight, false)
-}
-addEventListener('resize', resize)
-resize()
-/** Phones only: draw fewer pixels while frames come too slowly. */
-const pace = { frames: 0, time: 0, was: 0, done: !light }
-function keepUp(elapsed: number) {
-  if (pace.done || document.hidden) return
-  pace.time += elapsed
-  if (++pace.frames < 90) return
-  const each = pace.time / pace.frames
-  pace.frames = pace.time = 0
-  if (pace.was && each > pace.was * 0.93) {
-    // Fewer pixels did not help (a battery saver, say), so take the last cut back.
-    crisp /= 0.75
-    pace.done = true
-  } else if (each > 1 / 48 && crisp > 0.45) {
-    crisp *= 0.75
-    pace.was = each
-  } else {
-    pace.was = 0
-    return
-  }
-  resize()
-}
 
 // Run state
 const tuning = loadTuning()
-let best: number | null = null,
-  ghost: Lap | null = null,
-  muted = false,
-  tuneful = true,
-  level: Level = 'fair',
-  places: Partial<Record<Level, number>> = {},
-  who = 0, // the driver
-  mate = 1 // the second player's
-try {
-  muted = localStorage.getItem(muteKey) === 'true'
-  tuneful = localStorage.getItem(musicKey) !== 'false'
-  const l = JSON.parse(localStorage.getItem(levelKey) ?? 'null')
-  if (l in levels) level = l
-  who = max(0, cast.findIndex((d) => d.name === JSON.parse(localStorage.getItem(driverKey) ?? 'null')))
-  mate = max(0, cast.findIndex((d) => d.name === JSON.parse(localStorage.getItem(mateKey) ?? 'null')))
-  for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(placesKey) ?? '{}'))) if (k in levels && Number(v) >= 1 && Number(v) <= 6) places[k as Level] = Number(v)
-} catch {
-  // Nothing saved, or no storage: start fresh.
-}
-// Drivers handle differently, so each has a best lap and a ghost of their own.
-const bestKey = () => `${own}best.${cast[who].skill.id}`, ghostKey = () => `${own}ghost.${cast[who].skill.id}`
-function records() {
-  best = ghost = null
-  try {
-    best = Number(localStorage.getItem(bestKey())) || null
-    ghost = unpack(JSON.parse(localStorage.getItem(ghostKey()) ?? 'null'))
-  } catch {
-    // No storage, or something else in it: this driver starts fresh.
-  }
-}
-records()
-const audio = sound(muted, tuneful)
+const settings = preferences(), places = finishes()
+let { who, mate, level } = settings
+let personal = personalBests(cast[who].skill.id)
+const audio = sound(settings.muted, settings.tuneful)
 const tape = new Tape()
 let haunted = true // show the ghost
 let race = new Race(tuning, false, level)
@@ -183,6 +105,7 @@ function begin(next: Mode = mode) {
   mode = next
   if (mate === who) mate = (who + 1) % cast.length
   const { skill } = cast[who], solo = mode === 'trial', two = mode === 'two'
+  const { best, ghost } = personal
   const marks = race.solo && race.me.skill === skill ? race.me.laps.bestMarks : ghost && ghost.time === best ? ghost.marks : null
   demo = null
   race = new Race(tuning, solo, level, solo ? best : null, skill, two ? [cast[mate].skill] : [])
@@ -248,81 +171,12 @@ function results() {
 }
 /** Notes beside the menu buttons. */
 function notes() {
-  const p = places[level]
+  const p = places.best(level), { best } = personal
   $('race-note').textContent = p ? `Best finish: ${ordinal(p)}` : `${lapsToRun} laps against ${grid - 1} rivals`
   $('level-note').textContent = levels[level].label
   $('trial-note').textContent = best === null ? 'Alone on the track' : `${cast[who].name}’s best ${clock(best)}`
-  $('mute-note').textContent = audio.muted ? 'Off' : 'On'
-  $('music-note').textContent = audio.music ? 'On' : 'Off'
-}
-const { map } = main.show // the two halves share one, in the middle
-const [west, east, north, south] = [min(...samples.map((p) => p.x)), max(...samples.map((p) => p.x)), min(...samples.map((p) => p.z)), max(...samples.map((p) => p.z))]
-const fit = min(276 / (east - west), 226 / (south - north))
-const mapAt = (x: number, z: number) => [150 + (x - (west + east) / 2) * fit, 125 + (z - (north + south) / 2) * fit] as const
-const ring = new Path2D()
-samples.forEach((p, i) => (i ? ring.lineTo(...mapAt(p.x, p.z)) : ring.moveTo(...mapAt(p.x, p.z))))
-ring.closePath()
-function drawMap() {
-  map.clearRect(0, 0, 300, 250)
-  map.lineJoin = 'round'
-  const area = (x0: number, z0: number, x1: number, z1: number, color: string) => {
-    const [a, b] = mapAt(x0, z0), [c, d] = mapAt(x1, z1)
-    map.fillStyle = color
-    map.fillRect(a, b, c - a, d - b)
-  }
-  if (course.id === 'bayon') area(-60, -58, 68, 58, 'rgb(239 207 143 / .3)')
-  else if (course.id === 'taprohm') {
-    const stone = 'rgb(239 207 143 / .5)'
-    for (const b of [ruin.gallery, ruin.hall, ruin.shrine]) area(b.west, b.north, b.east, b.south, stone)
-    area(ruin.west - 1.5, north - 14, ruin.west + 1.5, ruin.south + 1.5, stone)
-    area(ruin.west - 1.5, ruin.south - 1.5, east + 14, ruin.south + 1.5, stone)
-  } else {
-    // The moat round the corner of the city, and the wall inside it.
-    const water = 'rgb(120 170 190 / .45)', wall = 'rgb(239 207 143 / .6)'
-    area(west - 14, city.south[0], city.moat[1], city.south[1], water)
-    area(city.moat[0], north - 10, city.moat[1], city.south[0], water)
-    area(west - 14, -2, city.east + 2, 2, wall)
-    area(city.east - 2, north - 10, city.east + 2, 2, wall)
-  }
-  map.strokeStyle = 'rgb(32 26 20 / .75)'
-  map.lineWidth = 12
-  map.stroke(ring)
-  map.strokeStyle = '#fff6e2'
-  map.lineWidth = 4
-  map.stroke(ring)
-  const dot = (x: number, z: number, r: number, c: string) => {
-    map.fillStyle = c
-    map.beginPath()
-    map.arc(...mapAt(x, z), r, 0, 7)
-    map.fill()
-  }
-  const ramp = point(course.jump)
-  map.save()
-  map.translate(...mapAt(ramp.x, ramp.z))
-  map.rotate(-facing(course.jump))
-  map.beginPath()
-  map.moveTo(-8, -6)
-  map.lineTo(0, 3)
-  map.lineTo(8, -6)
-  map.strokeStyle = '#642317'
-  map.lineWidth = 10
-  map.stroke()
-  map.strokeStyle = '#ffd46f'
-  map.lineWidth = 5
-  map.stroke()
-  map.restore()
-  dot(samples[0].x, samples[0].z, 5, '#201a14')
-  const { laps } = race.me
-  const past = race.solo && haunted && ghost && laps.lap ? replay(ghost, laps.time) : null
-  for (const r of race.rivals) {
-    dot(r.state.x, r.state.z, 7, '#201a14')
-    dot(r.state.x, r.state.z, 5.5, tint(r.color))
-  }
-  if (past) dot(past.x, past.z, 5.5, '#bfe6ff')
-  for (const { state, color } of [...race.players].reverse()) {
-    dot(state.x, state.z, 9, '#fff6e2')
-    dot(state.x, state.z, 6.5, tint(color))
-  }
+  $('mute-note').textContent = !audio.available ? 'Unavailable' : audio.muted ? 'Off' : 'On'
+  $('music-note').textContent = !audio.musicAvailable ? 'Unavailable' : audio.music ? 'On' : 'Off'
 }
 panel($('tune'), tuning, () => (tuned = JSON.stringify(defaults) !== JSON.stringify(tuning)))
 
@@ -338,26 +192,23 @@ function fill() {
 }
 const showCredits = credits($('credits'))
 const mute = () => {
-  save(muteKey, audio.toggle())
+  if (!audio.available) return
+  save(keys.muted, audio.toggle())
   notes()
 }
 const music = () => {
-  save(musicKey, audio.toggleMusic())
+  if (!audio.musicAvailable) return
+  save(keys.music, audio.toggleMusic())
   notes()
 }
 let changing = false
 const setTrack = (by: number) => {
   // Each track loads its own scenery, so the page starts again with the other one.
-  const all = Object.keys(courses), next = all[(all.indexOf(course.id) + by + all.length) % all.length]
+  const all = Object.keys(courses) as (keyof typeof courses)[], next = all[(all.indexOf(course.id) + by + all.length) % all.length]
   if (changing) return
   changing = true
-  save(trackKey, next)
-  try {
-    sessionStorage.setItem(movedKey, '1')
-  } catch {
-    // No storage: the page opens on the title instead.
-  }
-  $('loading-text').textContent = `To ${courses[next as keyof typeof courses].name}…`
+  changeTrack(next)
+  $('loading-text').textContent = `To ${courses[next].name}…`
   loaded(0)
   $('loading').classList.remove('away')
   query.set('track', next)
@@ -366,7 +217,7 @@ const setTrack = (by: number) => {
 const setLevel = (by: number) => {
   const all = Object.keys(levels) as Level[]
   level = all[(all.indexOf(level) + by + all.length) % all.length]
-  save(levelKey, level)
+  save(keys.level, level)
   notes()
 }
 // The tracks as tiles, each with its own outline.
@@ -412,7 +263,6 @@ if (import.meta.env.DEV) {
 let turn: 0 | 1 = 0 // whose driver is being chosen
 let turned = 0 // when that last changed
 const chosen = () => (turn ? mate : who)
-let whirl = 0 // the camera swinging round to the next driver
 function pick(i: number, quietly = false) {
   if (leaving) return
   const n = cast.length, by = i - chosen()
@@ -423,9 +273,9 @@ function pick(i: number, quietly = false) {
     i = (i + (by < 0 ? -1 : 1) + n) % n
   }
   if (!quietly) {
-    whirl = by < 0 ? -1 : 1
+    main.whirl = by < 0 ? -1 : 1
     audio.pick(false)
-    save(turn ? mateKey : driverKey, cast[i].name)
+    save(turn ? keys.mate : keys.driver, cast[i].name)
   }
   if (turn) mate = i
   else {
@@ -453,7 +303,7 @@ function pick(i: number, quietly = false) {
     li.classList.toggle('worst', rated[r] === min(...Object.values(rated)))
     return li
   }))
-  if (!turn) records()
+  if (!turn) personal = personalBests(cast[who].skill.id)
   notes()
   const card = $('card')
   card.style.setProperty('--own', tint(cast[i].color))
@@ -483,7 +333,7 @@ function go() {
   fill()
   audio.pick(true)
   if (next === 'two' && !turn) {
-    whirl = 1
+    main.whirl = 1
     return ask(1)
   }
   document.body.classList.add('ready')
@@ -581,11 +431,11 @@ const driving: Record<string, () => void> = {
   },
   KeyM: () => {
     mute()
-    everyone(audio.muted ? 'Sound off' : 'Sound on')
+    everyone(!audio.available ? 'Sound unavailable' : audio.muted ? 'Sound off' : 'Sound on')
   },
   KeyN: () => {
     music()
-    everyone(audio.music ? 'Music on' : 'Music off')
+    everyone(!audio.musicAvailable ? 'Music unavailable' : audio.music ? 'Music on' : 'Music off')
   },
   KeyT: () => ($('tune').hidden = !$('tune').hidden),
   KeyH: () => {
@@ -673,18 +523,8 @@ function follow(v: View, wasJack: boolean) {
       audio.lap(false)
     }
   } else if (lap !== null) {
-    const record = best === null || lap < best
+    const record = personal.finish(tape.finish(lap, laps.lastMarks), !auto && !tuned)
     say(record ? `Best lap ${clock(lap)}` : `Lap ${clock(lap)}`, 2.4)
-    if (record && !auto && !tuned) {
-      best = lap
-      save(bestKey(), best)
-    } else if (record) best = lap
-    // Keep the fastest lap that was recorded from line to line.
-    const run = tape.finish(lap, laps.lastMarks)
-    if ((!ghost || lap < ghost.time) && unpack(pack(run))) {
-      ghost = run
-      if (!auto && !tuned) save(ghostKey(), pack(run))
-    }
     audio.lap(record)
   }
   if (race.solo && laps.lap) tape.record(laps.time, r)
@@ -797,10 +637,7 @@ function finished(v: View) {
   const place = race.place(seated(v))
   v.show.say(`${ordinal(place)} place`, 3)
   audio.finish(place)
-  if (!auto && !tuned && mode === 'race' && place < (places[level] ?? 9)) {
-    places[level] = place
-    save(placesKey, places)
-  }
+  if (!auto && !tuned && mode === 'race') places.record(level, place)
 }
 /** Dust behind the rivals. */
 function dusty() {
@@ -840,8 +677,6 @@ function tracks({ n }: View) {
   }
 }
 
-const eye = new T.Vector3(),
-  gaze = new T.Vector3()
 /** A racer between two physics steps. */
 function posed({ state: r, before, finish, since, side }: Racer, alpha: number): Pose {
   return {
@@ -859,7 +694,6 @@ function posed({ state: r, before, finish, since, side }: Racer, alpha: number):
   }
 }
 const spotted = new T.Vector3()
-let showed = 4.4 // metres from the camera to the driver being chosen
 function frame(alpha: number, elapsed: number, now: number) {
   const { me } = race, { state: r, laps } = me, on = watched()
   const poses = race.players.map((p) => posed(p, alpha)), [pose] = poses, film = demo?.film(elapsed, (o) => posed(o, alpha))
@@ -880,6 +714,7 @@ function frame(alpha: number, elapsed: number, now: number) {
   if (others.length) pack5.update(others, elapsed)
   fruit.update(race.fruits, race.racers.filter((o) => o.aim && o.since < windup).map((o) => ({ kind: o.kind, at: o.driver ? pack5.palms[race.rivals.indexOf(o)] : carts[race.players.indexOf(o)].palm(o.side, new T.Vector3()) })), elapsed)
   fx.update(elapsed, canvas.height)
+  const { ghost } = personal
   const past = race.solo && haunted && ghost && laps.lap ? replay(ghost, laps.time + alpha * dt) : null
   if (past) {
     // Fade the ghost out where it would cover the player.
@@ -906,112 +741,25 @@ function frame(alpha: number, elapsed: number, now: number) {
     jungle: samples[r.spot.i].surface === 'stone' ? 0.25 : 1,
   })
   if (yell && (yell.left -= elapsed) <= 0) yell = null
-  on.forEach((v, i) => shoot(v, { pose: poses[i], poses, others, carts, ear: ears[i], film, lobby, showroom }, elapsed, now))
+  const shot: Shot = { poses, others, carts, film, lobby, showroom: showroom ? { small: !!cast[chosen()].stroller, leaving: !!leaving } : null }
+  on.forEach((v, i) => shoot(v, shot, ears[i], elapsed, now))
   voiced(ears)
   if (race.over && !shown && on.every((v) => v.since > 3.4)) {
     shown = true
     screens.show('results')
     results()
   } else if (screens.now === 'results' && Math.floor(now * 4) !== Math.floor((now - elapsed) * 4)) results()
-  drawMap()
+  drawMap(main.show.map, race, haunted ? ghost : null)
 }
 /** How far a bike points away from where it goes. */
 const slipping = (r: Racer['state']) => (speedOf(r) > 4 ? abs(wrap(r.heading - atan2(r.vx, r.vz))) : 0)
-interface Scene {
-  pose: Pose; poses: Pose[]; others: Pose[]
-  carts: ReturnType<typeof vehicle>[]
-  ear: Ear
-  film: ReturnType<Attract['film']> | undefined
-  lobby: boolean; showroom: boolean
-}
-/** Draw what one player sees. */
-function shoot(view: View, { pose, poses, others, carts, ear, film, lobby, showroom }: Scene, elapsed: number, now: number) {
-  const { n, camera, show } = view, me = seated(view), { state: r, laps } = me, { since } = view
-  const split = race.players.length > 1, width = split ? innerWidth / 2 : innerWidth
-  // Chase view: aim between where the bike points and where it is going, and
-  // look into the corner. Speed pulls the camera back and widens the lens.
-  const v = speedOf(r)
-  const course = pose.ahead > 3 ? atan2(r.vx, r.vz) : pose.heading
-  const swing = view.swing = lerpAngle(view.swing, lerpAngle(pose.heading, course, 0.55), damp(5.2, elapsed))
-  view.shake = Math.max(0, view.shake - elapsed * 2.6)
-  const jolt = () => (Math.random() - 0.5) * 0.35 * view.shake
-  const over = me.finish !== null, inside = view.ride && !r.flight?.trick && !over && !lobby && !showroom
-  // Only the passenger whose place this is gets out of the way.
-  carts.forEach((c, i) => (c.seat.visible = !(inside && i === n)))
-  if (film) {
-    eye.set(...film.eye)
-    gaze.set(...film.gaze)
-  } else if (showroom) {
-    // Round the front of the player's remork, from the middle of the road, with
-    // room for the words on the left and the portraits below.
-    whirl -= whirl * damp(6.5, elapsed)
-    // A stroller is smaller, so the camera comes closer and lower.
-    const small = !!cast[chosen()].stroller
-    const turn = pose.heading + 0.5 + 0.13 * sin(now * 0.5) + whirl * 1.1, far = (leaving ? 3.5 : 4.4) * (small ? 0.8 : 1)
-    showed += (far - showed) * damp(5, elapsed)
-    eye.set(pose.x + sin(turn) * showed, small ? 1.3 : 1.5, pose.z + cos(turn) * showed)
-    gaze.set(pose.x - sin(pose.heading) * 0.35, small ? 0.84 : 1.12, pose.z - cos(pose.heading) * 0.35)
-  } else if (lobby) {
-    // The grid from behind, with the player's remork on the right.
-    const t = now * 0.09, from = point(length - 39 + 0.8 * sin(t), 0.8 + 0.7 * sin(t * 0.7)), way = facing(length - 23.5) + 0.02 + 0.03 * sin(t)
-    if (lobbyView) {
-      const [[x, y, z], look] = lobbyView
-      eye.set(x + 0.7 * sin(t), y + 0.3 * sin(t * 1.3), z)
-      gaze.set(...look)
-    } else {
-      eye.set(from.x, 1.9 + 0.3 * sin(t * 1.3), from.z)
-      gaze.set(from.x + sin(way) * 10, 1.75, from.z + cos(way) * 10)
-    }
-  } else if (over) {
-    const turn = swing + PI + since * 0.32, far = 8.3
-    eye.set(pose.x + sin(turn) * far, lerp(3.15, 3.7, clamp(since / 3, 0, 1)), pose.z + cos(turn) * far)
-    gaze.set(pose.x - sin(pose.heading) * 1.4, 1.1, pose.z - cos(pose.heading) * 1.4)
-  } else if (inside) {
-    carts[n].root.updateMatrixWorld(true)
-    carts[n].seat.localToWorld(eye.set(0.02, 0.7, 0.1))
-    carts[n].seat.localToWorld(gaze.set(r.single ? 0 : 0.75, 0.1, 9))
-    gaze.lerp(new T.Vector3(pose.x + sin(swing) * 14, 1, pose.z + cos(swing) * 14), 0.45)
-  } else {
-    const lift = pose.height ?? 0
-    const back = (r.single ? 6.4 : 8.3) + v * 0.03 + lift * 0.38,
-      into = swing + clamp(r.yaw * 0.1, -0.16, 0.16)
-    // No carriage keeps others out of the picture behind a stroller, so look over them.
-    const close = r.single && [...poses, ...others].some((o) => {
-      const dx = pose.x - o.x, dz = pose.z - o.z, behind = dx * sin(swing) + dz * cos(swing)
-      return o !== pose && behind > 0.5 && behind < back + 1 && abs(dx * cos(swing) - dz * sin(swing)) < 2.2
-    })
-    view.crowd += (+close - view.crowd) * damp(3, elapsed)
-    eye.set(pose.x - sin(swing) * back, (r.single ? 2.75 + 1.5 * view.crowd : 3.15) + v * 0.012 + lift * 0.61, pose.z - cos(swing) * back)
-    gaze.set(pose.x + sin(into) * 6, 1.25 + lift * 0.7, pose.z + cos(into) * 6)
-  }
-  camera.position.set(eye.x + jolt(), eye.y + jolt(), eye.z + jolt())
-  camera.lookAt(gaze)
-  if (import.meta.env.DEV && window.remork?.free) {
-    // Tools can hold the camera anywhere: [x, y, z, look x, y, z].
-    const [x, y, z, a, b, c] = window.remork.free
-    camera.position.set(x, y, z)
-    camera.lookAt(a, b, c)
-  }
-  // Half a screen is narrow, so it gets a taller view.
-  const fov = (inside ? 74 : 58) + (split ? 8 : 0) + clamp(v / 23, 0, 1.4) * 12 + (r.boosting ? 5 : 0)
-  camera.aspect = width / innerHeight
-  if (showroom) {
-    const w = innerWidth, h = innerHeight
-    camera.fov = 40
-    camera.setViewOffset(w, h, -0.13 * w, 0.1 * h, w, h)
-  } else if (film) {
-    // The road and the remorks keep to the lower part, under the title.
-    camera.fov = film.fov
-    camera.setViewOffset(innerWidth, innerHeight, 0, -0.13 * innerHeight, innerWidth, innerHeight)
-  } else {
-    if (camera.view?.enabled) {
-      camera.clearViewOffset()
-      camera.fov = fov
-    }
-    camera.fov += (fov - camera.fov) * damp(5, elapsed)
-  }
-  camera.updateProjectionMatrix()
 
+/** Draw what one player sees. */
+function shoot(view: View, shot: Shot, ear: Ear, elapsed: number, now: number) {
+  const { n, camera, show } = view, me = seated(view), { laps } = me
+  const { poses, others, film } = shot, pose = poses[n]
+  const { width, split, over, speed } = moveCamera(view, me, shot, elapsed, now)
+  const { swing } = view
   // Snap the shadow frame to whole texels so edges do not crawl.
   const { size, reach, ahead } = detail.shadow, grid = (2 * reach) / size
   // On film the shade belongs around whoever is in the picture.
@@ -1038,7 +786,7 @@ function shoot(view: View, { pose, poses, others, carts, ear, film, lobby, showr
   })
   yelling(view, ear, width)
   show.jumpCue(me)
-  show.dash(race.solo ? laps.time : me.finish ?? race.time, v, me)
+  show.dash(race.solo ? laps.time : me.finish ?? race.time, speed, me)
   show.laps(race, me)
   show.board(race, me, now)
   renderer.setScissorTest(split)
@@ -1047,28 +795,65 @@ function shoot(view: View, { pose, poses, others, carts, ear, film, lobby, showr
   renderer.render(scene, camera)
 }
 
-let last = performance.now(),
-  debt = 0
-function loop(now: number) {
-  const elapsed = clamp((now - last) / 1000, 0, 0.1)
-  last = now
-  poll(mode === 'two' && !screens.now)
-  for (const code of pressed.splice(0)) command(code)
-  // The world stands still behind the menu, but not behind the results.
-  const held = screens.now && screens.now !== 'results' && !demo
-  debt = held ? 0 : debt + elapsed
-  while (debt >= dt) {
-    if (demo) perform()
-    else tick()
-    debt -= dt
+// Tools and the browser console use the live objects, including after a restart.
+function debug() {
+  return {
+    views, begin,
+    get race() { return race },
+    get state() { return race.me.state },
+    get laps() { return race.me.laps },
+    get ghost() { return personal.ghost },
+    get cart() { return cart },
+    get fruit() { return fruit },
+    renderer, bayon, scene, camera, site, audio, screens, cast, rivals: pack5,
+    /** The whole pack together at one place, the player behind. */
+    bunch(s: number) {
+      if (race.solo || demo) begin('race')
+      screens.close()
+      race.countdown = 0
+      race.racers.forEach((r, i) => {
+        r.state = put((s + (i ? 1 + i * 4 : 0)) % length, i % 2 ? 2 : -2, r.state.single)
+        r.before = { ...r.state }
+        r.laps = new Laps(r.state.spot.s)
+      })
+      for (const v of views) v.swing = facing(s)
+    },
+    put(s: number) {
+      if (!race.solo || demo) begin('trial')
+      race.me.state = put(s, 0, race.me.state.single)
+      race.me.before = { ...race.me.state }
+      race.me.laps = new Laps(s, personal.best)
+      tape.clear()
+      for (const v of views) v.swing = facing(s)
+    },
+    /** Let the autopilot drive the race for a while, without drawing. */
+    skip(seconds: number) { for (let t = 0; t < seconds; t += dt) race.tick(race.players.map((p) => autopilot(p.state, p.tuning)), dt) },
   }
-  frame(held ? 1 : debt / dt, elapsed, now / 1000)
-  if (!held) keepUp(elapsed)
-  doze(elapsed)
 }
+
+function fail(title: string, message: string, error: unknown) {
+  console.error(message, error)
+  clearTimeout(leaving)
+  // Three schedules the next frame after our callback returns.
+  queueMicrotask(() => renderer?.setAnimationLoop(null))
+  audio.stop()
+  const dialog = $<HTMLDialogElement>('failure')
+  $('failure-title').textContent = title
+  $('failure-message').textContent = message
+  $('reload').onclick = () => location.reload()
+  dialog.oncancel = (e) => e.preventDefault()
+  dialog.showModal()
+}
+
 async function start() {
   document.title = `Remork · ${course.name}`
   loaded(0.72)
+  renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFSoftShadowMap
+  renderer.toneMapping = T.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1.12
+  const keepUp = resolution(renderer)
   bayon = await look(scene, renderer, site)
   cart = vehicle(bayon)
   spirit = vehicle()
@@ -1079,33 +864,7 @@ async function start() {
   loaded(0.9)
   await Promise.all([bayon.warm(camera), audio.prepare()])
   loaded(1)
-  if (import.meta.env.DEV)
-    window.remork = {
-      get race() { return race }, views, begin, get state() { return race.me.state }, get laps() { return race.me.laps }, get ghost() { return ghost }, get cart() { return cart }, get fruit() { return fruit },
-      renderer, bayon, scene, camera, site, audio, screens, cast, rivals: pack5,
-      /** The whole pack together at one place, the player behind. */
-      bunch(s: number) {
-        if (race.solo || demo) begin('race')
-        screens.close()
-        race.countdown = 0
-        race.racers.forEach((r, i) => {
-          r.state = put((s + (i ? 1 + i * 4 : 0)) % length, i % 2 ? 2 : -2, r.state.single)
-          r.before = { ...r.state }
-          r.laps = new Laps(r.state.spot.s)
-        })
-        for (const v of views) v.swing = facing(s)
-      },
-      put(s: number) {
-        if (!race.solo || demo) begin('trial')
-        race.me.state = put(s, 0, race.me.state.single)
-        race.me.before = { ...race.me.state }
-        race.me.laps = new Laps(s, best)
-        tape.clear()
-        for (const v of views) v.swing = facing(s)
-      },
-      /** Let the autopilot drive the race for a while, without drawing. */
-      skip(seconds: number) { for (let t = 0; t < seconds; t += dt) race.tick(race.players.map((p) => autopilot(p.state, p.tuning)), dt) },
-    }
+  if (import.meta.env.DEV) window.remork = debug()
   pressed.length = 0
   const watch = query.get('auto')
   if (auto) begin(watch === 'race' || watch === 'two' ? watch : 'trial')
@@ -1113,11 +872,21 @@ async function start() {
     quit()
     $('tracks').querySelector<HTMLElement>('[aria-checked=true]')!.focus()
   } else welcome()
-  last = performance.now()
-  renderer.setAnimationLoop(loop)
+  renderer.setAnimationLoop(gameLoop({
+    input() {
+      poll(mode === 'two' && !screens.now)
+      for (const code of pressed.splice(0)) command(code)
+      return !!screens.now && screens.now !== 'results' && !demo
+    },
+    step: () => demo ? perform() : tick(),
+    frame, keepUp, doze,
+    fail: (error) => fail('Race interrupted', 'The game stopped unexpectedly. Reload to return to the track.', error),
+  }))
   $('loading').classList.add('away')
 }
-start().catch((e) => {
-  console.error(e)
-  $('loading-text').textContent = 'The track did not load. Reload the page to try again.'
+start().catch((error) => {
+  const message = renderer
+    ? 'The track could not load. Reload the game to try again.'
+    : 'The graphics could not start. Check that WebGL 2 and hardware acceleration are enabled in your browser.'
+  fail('Remork couldn’t start', message, error)
 })

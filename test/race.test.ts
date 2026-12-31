@@ -3,7 +3,7 @@ import { autopilot } from '../src/autopilot'
 import { hi, line, lo } from '../src/line'
 import { hypot } from '../src/math'
 import { facing, lapsToRun, ordinal, Race } from '../src/race'
-import { bump, idle, spawn, speedOf } from '../src/remork'
+import { bump, idle, spawn, speedOf, tongue } from '../src/remork'
 import type { Level } from '../src/rivals'
 import { length, point } from '../src/track'
 import { defaults } from '../src/tuning'
@@ -104,6 +104,19 @@ describe('contact', () => {
     bump(a, b)
     expect(a.meter).toBeLessThan(0.35)
     expect(b.meter).toBeLessThan(0.35)
+  })
+  it('moves both carriages before checking the next pair of contact points', () => {
+    // Side by side with 10 cm of overlap. The first push swings both backs clear.
+    const a = spawn(0, 0, 0), b = spawn(1.6, 0, 0)
+    expect(bump(a, b)).toBe(0)
+    expect(a.tow).toBeCloseTo(0.05 / tongue, 10)
+    expect(b.tow).toBeCloseTo(-a.tow, 10)
+    expect(b.x - a.x).toBeCloseTo(1.615, 10)
+  })
+  it('detects overlap without moving a pair allowed to pass through', () => {
+    const [a, b] = pair(3, 20, 10), before = [{ ...a }, { ...b }]
+    expect(bump(a, b, false)).toBe(0)
+    expect([a, b]).toEqual(before)
   })
   it('leaves separate remorks alone', () => {
     const [a, b] = pair(8, 20, 10), was = [{ ...a }, { ...b }]

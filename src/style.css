@@ -107,6 +107,12 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 #credits .actions { flex: none; }
 #loading { position: fixed; z-index: 1; inset: 0; background: radial-gradient(rgb(255 216 74 / 0.07) 24%, transparent 26%) 0 0 / 14px 14px, linear-gradient(#5c1738, #20101f 70%); transition: opacity 0.7s, visibility 0.7s; }
 #loading.away { opacity: 0; visibility: hidden; }
+#failure { margin: auto; width: min(460px, 90vw); padding: clamp(20px, 5vh, 36px); border: 2px solid var(--gold); border-radius: 8px; background: linear-gradient(#5c1738, #20101f); color: var(--ink); text-align: center; }
+#failure::backdrop { background: rgb(20 12 24 / 0.82); }
+#failure h2 { font: var(--arcade); font-size: clamp(24px, 6vh, 36px); text-transform: uppercase; color: #ffd84a; }
+#failure p { margin: 16px 0 24px; line-height: 1.5; }
+#reload { padding: 12px 26px; border: 3px solid var(--ink); transform: skewX(-9deg); background: #c4262e; font: var(--arcade); font-size: 22px; text-transform: uppercase; }
+#reload:is(:hover, :focus) { background: #ffd84a; color: #2a0f1c; }
 #loading small { position: absolute; left: 0; right: 0; bottom: 9vh; text-align: center; font: var(--arcade); font-size: clamp(15px, 2.7vh, 22px); text-transform: uppercase; color: #fff6e2; }
 /* The download fills the bar in the published game; --part comes from the scripts. */
 #bar { position: absolute; left: 50%; bottom: 15vh; width: min(440px, 70vw); height: 20px; margin-left: calc(min(440px, 70vw) / -2); padding: 3px; border: 3px solid #fff6e2; border-radius: 3px; transform: skewX(-14deg); overflow: hidden; }

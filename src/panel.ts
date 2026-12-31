@@ -1,22 +1,16 @@
+import { readSaved, save } from './storage'
 import { defaults, ranges, type Tuning } from './tuning'
 
 const store = 'remork.tuning'
 export function loadTuning(): Tuning {
   const t = { ...defaults }
-  try {
-    const saved = JSON.parse(localStorage.getItem(store) ?? '{}')
-    for (const k of Object.keys(t) as (keyof Tuning)[]) if (typeof saved[k] === 'number') t[k] = saved[k]
-  } catch {
-    // Storage can be blocked or hold something else. The defaults still work.
+  const saved = readSaved(store)
+  if (!saved || typeof saved !== 'object') return t
+  for (const k of Object.keys(t) as (keyof Tuning)[]) {
+    const [min, max] = ranges[k], value = (saved as Partial<Tuning>)[k]
+    if (typeof value === 'number' && Number.isFinite(value)) t[k] = Math.min(max, Math.max(min, value))
   }
   return t
-}
-export function save(key: string, value: unknown) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value))
-  } catch {
-    // Private windows can refuse. The session carries on without saving.
-  }
 }
 
 /** Sliders for every handling value. Changes apply at once. */

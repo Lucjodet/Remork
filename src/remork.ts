@@ -4,7 +4,7 @@
 import { abs, atan2, clamp, cos, damp, hypot, lerp, max, min, sign, sin, sqrt, wrap } from './math'
 import { glide, jump, level, onRamp, type Attitude, type Flight, type Trick } from './jump'
 import { locate, obstacles, samples, surfaceAt, surfaces, type Spot } from './track'
-import type { Tuning } from './tuning'
+import { hitchLimit, type Tuning } from './tuning'
 
 export interface Input {
   steer: number // -1 right, 1 left
@@ -21,6 +21,13 @@ export const wheelbase = 0.9 // of the stroller, which has no carriage: front ax
 const bikeRadius = 0.5,
   carriageRadius = 0.85
 const rad = Math.PI / 180
+// Fractions of a full boost meter per second. Steering into a drift earns more.
+const boostDrain = 0.38, driftCharge = 0.15, cruiseCharge = 0.018
+// The nose follows the drift angle like a damped spring.
+const driftStiffness = 62, driftDamping = 13 // s⁻² and s⁻¹
+const maxDriftRate = 1.9 // rad/s
+const fullBend = hitchLimit * rad, recoveryBend = 28 * rad
+const jackBrake = 13 // m/s² lost while folded
 
 export interface Remork extends Attitude {
   single: boolean // a stroller: x and z are its front axle, and nothing is towed
@@ -122,7 +129,7 @@ function drive(r: Remork, input: Input, t: Tuning, dt: number) {
 
   // Boost and the tip meter
   r.boosting = input.boost && r.meter > 0 && !r.jack && ahead > 2
-  if (r.boosting) r.meter = max(0, r.meter - 0.38 * dt)
+  if (r.boosting) r.meter = max(0, r.meter - boostDrain * dt)
   const top = r.boosting ? t.boostSpeed : t.topSpeed
   const push = (r.boosting ? t.engine + 9 : t.engine) * (r.boosting ? 1 : input.throttle)
 
@@ -137,7 +144,7 @@ function drive(r: Remork, input: Input, t: Tuning, dt: number) {
     r.driftTime += dt
     const into = (r.steer * r.drift + 1) / 2
     const side = lerp(t.driftWide, t.driftTight, into) * ground.grip
-    const turning = r.drift * min(side / speed, 1.9)
+    const turning = r.drift * min(side / speed, maxDriftRate)
     const course = atan2(r.vx, r.vz) + turning * dt
     speed += (push * 0.82 * (1 - (speed / top) ** 2) - input.brake * t.brake * 0.6 - 2.6 * into - drag * speed) * dt
     speed = max(0, speed)
@@ -147,8 +154,8 @@ function drive(r: Remork, input: Input, t: Tuning, dt: number) {
     // be enough to fold the carriage.
     const angle = t.driftAngle * rad * (0.42 + 0.58 * into) + input.brake * 0.75
     const error = wrap(course + r.drift * angle - r.heading)
-    r.yaw += (error * 62 - (r.yaw - turning) * 13) * dt
-    r.meter = min(1, r.meter + 0.15 * (0.4 + into) * dt)
+    r.yaw += (error * driftStiffness - (r.yaw - turning) * driftDamping) * dt
+    r.meter = min(1, r.meter + driftCharge * (0.4 + into) * dt)
   } else {
     let a = 0
     if (input.throttle > 0 || r.boosting) a = push * (1 - sign(ahead) * (ahead / top) ** 2)
@@ -182,7 +189,7 @@ function drive(r: Remork, input: Input, t: Tuning, dt: number) {
       r.vx -= fz * left * k
       r.vz += fx * left * k
     }
-    if (ahead > 12) r.meter = min(1, r.meter + 0.018 * dt)
+    if (ahead > 12) r.meter = min(1, r.meter + cruiseCharge * dt)
   }
 
   if (r.dazed > 0) {
@@ -216,23 +223,23 @@ function drive(r: Remork, input: Input, t: Tuning, dt: number) {
   r.towYaw -= (bend * assist + (r.towYaw - r.yaw) * (ahead < -0.3 ? 9 : 1.1)) * dt
   r.tow = wrap(r.tow + r.towYaw * dt)
   bend = hinge(r)
-  if (abs(bend) > 82 * rad) {
-    r.tow = wrap(r.heading + sign(bend) * 82 * rad)
+  if (abs(bend) > fullBend) {
+    r.tow = wrap(r.heading + sign(bend) * fullBend)
     r.towYaw = r.yaw
   }
 
   // Jackknife: the carriage folds, everything scrubs to a crawl, and you go on.
-  if (!r.jack && abs(bend) > t.jackknife * rad && speedOf(r) > 6) {
+  if (!r.jack && abs(bend) >= t.jackknife * rad && speedOf(r) > 6) {
     r.jack = true
     r.meter = max(0, r.meter - 0.3)
   }
   if (r.jack) {
     const v = speedOf(r)
-    const k = max(0, v - 13 * dt) / max(v, 0.01)
+    const k = max(0, v - jackBrake * dt) / max(v, 0.01)
     r.vx *= k
     r.vz *= k
     r.towYaw -= bend * 26 * dt
-    if (abs(bend) < 28 * rad || v < 3) r.jack = false
+    if (abs(bend) < recoveryBend || v < 3) r.jack = false
   }
 }
 
@@ -343,14 +350,13 @@ const parts = (r: Remork) => {
 export function bump(a: Remork, b: Remork, solid = true): number {
   if (abs(a.height - b.height) > 2.1 || abs(a.x - b.x) + abs(a.z - b.z) > 11) return -1
   let hard = -1
-  const m = parts(a).length, n = parts(b).length
-  for (let i = 0; i < m; i++)
-    for (let j = 0; j < n; j++) {
-      const p = parts(a)[i], q = parts(b)[j]
+  let pa = parts(a), pb = parts(b)
+  for (let i = 0; i < pa.length; i++)
+    for (let j = 0; j < pb.length; j++) {
+      const p = pa[i], q = pb[j]
       const dx = p[0] - q[0], dz = p[1] - q[1], d = max(hypot(dx, dz), 0.01), deep = p[2] + q[2] - d
       if (deep <= 0) continue
-      hard = max(hard, 0)
-      if (!solid) continue
+      if (!solid) return 0
       const mx = (a.vx + b.vx) / 2, mz = (a.vz + b.vz) / 2
       for (const [r, k, side] of [[a, i, 1], [b, j, -1]] as const) {
         const nx = (dx / d) * side, nz = (dz / d) * side, was = r.impact
@@ -373,8 +379,11 @@ export function bump(a: Remork, b: Remork, solid = true): number {
         r.vx += mx
         r.vz += mz
       }
+      // Resolving a contact moves both bikes and can turn either carriage.
+      pa = parts(a)
+      pb = parts(b)
     }
-  if (hard >= 0 && solid)
+  if (hard >= 0)
     for (const r of [a, b]) {
       // The carriage must not feel the knock a second time through the hitch.
       r.hx = r.vx - hitchBack * r.yaw * cos(r.heading)

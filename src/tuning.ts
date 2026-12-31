@@ -1,4 +1,6 @@
-// Every number that shapes the driving feel. The in-game panel (T) edits these.
+// The carriage cannot turn any further, even with a steady driver.
+export const hitchLimit = 82 // degrees
+// The in-game panel (T) edits these handling values.
 export const defaults = {
   engine: 9.5, // m/s2 from standstill
   topSpeed: 23, // m/s, about 83 km/h
@@ -29,6 +31,6 @@ export const ranges: Record<keyof Tuning, [min: number, max: number, step: numbe
   trailerGrip: [8, 34, 0.5, 'Carriage grip'],
   trailerPull: [0, 0.8, 0.02, 'Carriage push'],
   straighten: [0, 16, 0.5, 'Carriage assist'],
-  jackknife: [45, 85, 1, 'Jackknife angle'],
+  jackknife: [45, hitchLimit, 1, 'Jackknife angle'],
   grass: [0, 2, 0.1, 'Grass drag'],
 }
