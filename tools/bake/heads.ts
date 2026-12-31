@@ -24,6 +24,8 @@ interface Face {
   dye?: number // the hair, where src/drivers.ts does not say
   hat?: number // the height of its brim: there is no loose hair above it
   helmet?: boolean
+  shaved?: boolean
+  distant?: boolean // only ever seen from the road
 }
 const faces: Record<string, Face> = {
   Kosal: { from: [[7, 1]], wide: 1, hair: { up: 0.3, back: 0.8, long: 0.03, wave: 0.6, part: -0.03, line: 0 } },
@@ -48,14 +50,19 @@ const party: Record<string, Face> = {
   woman1: { ...woman, from: [[4, 1]], dye: 0x2b2624 },
   woman2: { ...woman, from: [[6, 1]] },
   woman3: { ...woman, from: [[3, 0.5], [4, 0.5]] },
+  monk0: { ...man, from: [[0, 1]], tone: [0.43, 0.2, 0.128], shaved: true },
+  monk1: { ...man, from: [[1, 1]], tone: [0.43, 0.2, 0.128], shaved: true },
   driver: { ...man, from: [], helmet: true },
   rider0: { ...man, from: [] },
   rider1: { ...woman, from: [] },
+  gent: { ...man, from: [], hat: undefined, distant: true, hair: { up: 0.4, back: 0.9, long: 0, wave: 0.7, part: 0.03, line: 0 } },
+  lady: { ...woman, from: [], hat: undefined, distant: true, hair: { up: 0.1, back: 1, long: 0, wave: 0.3, part: 0, line: -0.002 } },
+  monk: { ...man, from: [], tone: [0.43, 0.2, 0.128], hat: undefined, distant: true, shaved: true },
 }
 export const guests = Object.keys(party)
-/** How many faces are above each other, the row each head shows first, and how
+/** How many faces are above each other (the monks' are last, side by side), the row each head shows first, and how
  *  far a picture goes on past the back of the head, where it meets itself. */
-const tiers = 5, starts: Record<string, number> = { driver: 0, rider0: 2, rider1: 0 }, past = 1.1
+const tiers = 6, starts: Record<string, number> = { driver: 0, rider0: 2, rider1: 0, gent: 4, lady: 3, monk: 5 }, past = 1.1
 const bun: P = [0, -0.045, -0.104]
 /** One row of the sheet for each head, and one for all the ears. */
 const rows = names.length + 1, earWide = 0.18
@@ -64,7 +71,7 @@ const onEar = (x: number, y: number, z: number, s: number): [number, number] => 
 
 // In pixels of a 418-pixel cell: middle of the nose, eyes, half the space
 // between them, bottom of the nose, lips and chin; measured for Bayon.
-const marks: Record<number, number[]> = { 2: [214, 182, 64, 280, 325, 412], 3: [214, 183, 65, 280, 322, 413], 4: [210, 173, 64, 269, 314, 408], 5: [216, 170, 66, 267, 309, 403], 6: [218, 180, 66, 277, 321, 413], 7: [212, 172, 68, 275, 316, 410], 8: [214, 175, 66, 274, 320, 411] }
+const marks: Record<number, number[]> = { 0: [212, 179, 66.5, 270, 319, 402], 1: [210, 173, 65, 268, 319, 405], 2: [214, 182, 64, 280, 325, 412], 3: [214, 183, 65, 280, 322, 413], 4: [210, 173, 64, 269, 314, 408], 5: [216, 170, 66, 267, 309, 403], 6: [218, 180, 66, 277, 321, 413], 7: [212, 172, 68, 275, 316, 410], 8: [214, 175, 66, 274, 320, 411] }
 const cell = 418, more = 3, size = cell * more, apart = 0.0315
 /** The pivot is below the eyes by this much. */
 const eyes = -0.004
@@ -119,7 +126,7 @@ function sculpture(face: Face) {
   const bulk = (x: number, y: number, z: number) => {
     const top = smooth(-0.01, 0.1, y), front = smooth(0.0, 0.07, z), inside = smooth(0.001, lerp(0.014, 0.034, front), above(x, y, z)) // it rises gently from the forehead
     const locks = pleat(x * 42 + z * 12 * wave, y * 16, z * 20 * wave + x * 15)
-    return inside * smooth(hat + 0.012, hat - 0.014, y) * (0.0025 + top * (0.0075 + 0.012 * quiff * front) + 0.0045 * wave * locks * (0.35 + top))
+    return face.shaved ? 0 : inside * smooth(hat + 0.012, hat - 0.014, y) * (0.0025 + top * (0.0075 + 0.012 * quiff * front) + 0.0045 * wave * locks * (0.35 + top))
   }
   const smoothed: Field = (x, y, z) => skull(x, y, z) - bulk(x, y, z) * 0.9
   const scalp: Field = !she ? smoothed : (x, y, z) => melt(smoothed(x, y, z), egg(x, y, z, bun, [0.036, 0.034, 0.029]) - 0.0025 * pleat(atan2(x, y - bun[1]) * 2, hypot(x, y - bun[1]) * 90, 1), 0.004)
@@ -206,7 +213,7 @@ export async function head(name: string, cells: Record<number, Uint8Array>, lobe
     const seenAs = sample(x * 0.975, y)
     c = c.map((t, k) => lerp(t, seenAs[k] * (0.97 + 0.06 * pore), seen)) as P
     const grown = hairy(x, y, z), lock = noise(a * 26 + y * 30, y * 40, z * 30), thin = noise(a * 200 + y * 170, y * 60, z * 110)
-    const cover = clamp(grown * 2.6 * (0.45 + 1.1 * thin) - 0.45 * (1 - grown)) * (1 - 0.92 * seen * smooth(0.055, 0.035, y)), dark = 0.4 + 1.9 * lock * thin
+    const cover = clamp(grown * 2.6 * (0.45 + 1.1 * thin) - 0.45 * (1 - grown)) * (face.shaved ? 0.13 : 1) * (1 - 0.92 * seen * smooth(0.055, 0.035, y)), dark = 0.4 + 1.9 * lock * thin
     c = c.map((t, k) => lerp(t, dye[k] * dark / dim, cover)) as P
     const growth = beard(x, y, z), bristle = noise(x * 1500, y * 420, z * 900) * 0.6 + noise(x * 700, y * 260, z * 500) * 0.4
     c = c.map((t, k) => lerp(t, 0.012 / dim, clamp(growth * (0.38 + 0.34 * smooth(0.3, 0.7, bristle))) * (k ? 1 : 0.94))) as P
@@ -234,7 +241,7 @@ export async function head(name: string, cells: Record<number, Uint8Array>, lobe
   const hairs: P[] = []
   const land = (d: P, f: Field) => { let p: P = [0, 0.01, -0.005]; for (let i = 0; i < 60; i++) p = add(p, d, -f(...p) * 0.8); return p }
   const slope = (p: P): P => { const e = 0.0025; return unit([scalp(p[0] + e, p[1], p[2]) - scalp(p[0] - e, p[1], p[2]), scalp(p[0], p[1] + e, p[2]) - scalp(p[0], p[1] - e, p[2]), scalp(p[0], p[1], p[2] + e) - scalp(p[0], p[1], p[2] - e)]) }
-  for (let q = 0; q < (face.helmet ? 0 : guest ? 2200 : 4000); q++) {
+  for (let q = 0; q < (face.helmet || face.distant ? 0 : guest ? 2200 : 4000); q++) {
     const fringe = q % 4 === 3 // these stand along the front, to break up its edge
     let p: P
     do { const a = random() * 2 * PI, h = random() * 1.5 - 0.5, k = sqrt(max(0, 1 - h * h)); p = land([cos(a) * k, h, sin(a) * k], scalp) } while (hairy(...p) < (fringe ? 0.08 : 0.25) + 0.5 * random() || (fringe && (p[2] < 0.01 || hairy(...p) > 0.97)) || (guest && (p[1] > face.hat! - 0.01 || p[2] < -0.1 && face.woman)))
@@ -267,7 +274,7 @@ export async function head(name: string, cells: Record<number, Uint8Array>, lobe
   // The meshes, each point knowing how much sky it sees
   const parts: { position: number[]; normal: number[]; color: number[]; kind: number[]; index: number[]; top: boolean; goals: number[] }[] = []
   const make = (f: Field, lowest: P, highest: P, step: number, top: boolean, goals: number[]) => {
-    const g = mesh(f, lowest, highest, step), count = g.position.length / 3, brim: Field = !guest ? () => 9 : (x, y, z) => max(hypot(x, z) - (face.woman ? 0.185 : 0.135), abs(y - 0.057) - 0.006)
+    const g = mesh(f, lowest, highest, step), count = g.position.length / 3, brim: Field = !face.hat ? () => 9 : (x, y, z) => max(hypot(x, z) - (face.woman ? 0.185 : 0.135), abs(y - 0.057) - 0.006)
     const e = 0.0011, normal: number[] = [], color: number[] = [], kind: number[] = []
     for (let i = 0; i < count; i++) {
       const [x, y, z] = g.position.subarray(i * 3, i * 3 + 3), n = unit([f(x + e, y, z) - f(x - e, y, z), f(x, y + e, z) - f(x, y - e, z), f(x, y, z + e) - f(x, y, z - e)])
@@ -278,17 +285,17 @@ export async function head(name: string, cells: Record<number, Uint8Array>, lobe
       kind.push(cloths.skin, top ? 255 : guest ? Math.round(255 * smooth(0, 0.4, n[0] * Math.sign(x))) : n[0] * Math.sign(x) > -0.1 ? 255 : 0, Math.round(255 * clamp(1.08 - shut * (top ? 1.05 : 1.7), 0.12, 1)), 0)
     }
     // Nobody sees what is inside a hat.
-    const index = [...g.index].filter((_, i, a) => { const t = i - (i % 3); return !guest || [0, 1, 2].some((k) => g.position[a[t + k] * 3 + 1] < 0.08) })
+    const index = [...g.index].filter((_, i, a) => { const t = i - (i % 3); return !face.hat || [0, 1, 2].some((k) => g.position[a[t + k] * 3 + 1] < 0.08) })
     parts.push({ position: [...g.position], normal, color, kind, index, top, goals })
   }
-  make(scalp, [-0.1, low + 0.004, -0.14], [0.1, 0.15, 0.115], 0.0022, true, guest ? [6000, 1300, 200] : [9000, 2200, 420])
-  for (const e of [-1, 1]) make(guest ? (x, y, z) => ear(e)(...eased([x, y, z])) / (small * tuck) : ear(e), [e < 0 ? -0.118 : 0.05, -0.068, -0.055], [e < 0 ? -0.05 : 0.118, 0.02, 0.03], 0.0014, false, guest ? [1000, 200, 0] : [1500, 320, 30])
+  make(scalp, [-0.1, low + 0.004, -0.14], [0.1, 0.15, 0.115], 0.0022, true, guest ? [face.distant ? 0 : 6000, 1300, 200] : [9000, 2200, 420])
+  for (const e of [-1, 1]) make(guest ? (x, y, z) => ear(e)(...eased([x, y, z])) / (small * tuck) : ear(e), [e < 0 ? -0.118 : 0.05, -0.068, -0.055], [e < 0 ? -0.05 : 0.118, 0.02, 0.03], 0.0014, false, guest ? [face.distant ? 0 : 1000, 200, 0] : [1500, 320, 30])
 
   /** Where that is on the whole sheet. The guests' ears have its last corner. */
   const spot = (top: boolean, u: number, v: number): [number, number] => {
     const lady = face.woman ? 1 : 0, at = names.indexOf(name)
     if (!guest) return [top ? u : (at + u) * earWide, ((top ? at : names.length) + v) / rows]
-    return top ? [(lady + min(u / past, 0.999)) / 2, (starts[name] + v) / tiers] : [0.5 + (lady + clamp(u, 0.01, 0.99)) / 4, (tiers - 1 + v) / tiers]
+    return top ? [(lady + min(u / past, 0.999)) / 2, (starts[name] + v) / tiers] : [0.5 + (lady + clamp(u, 0.01, 0.99)) / 4, (4 + v) / tiers]
   }
   const list: object[] = [], total = [0, 0, 0]
   for (let level = 0; level < 3; level++) {
