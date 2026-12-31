@@ -1,6 +1,6 @@
 # Remork
 
-**[Play it in the browser](https://lucjodet.github.io/Remork/)** (computer, tablet or phone; about 23 MB to load)
+**[Play it in the browser](https://lucjodet.github.io/Remork/)** (computer, tablet or phone; about 26 MB to load)
 
 A tuk-tuk racing game in the temples of Angkor, built up to the second track of phase 4 in the [game plan](TukTuk-racing-plan.md): three-lap races against five rivals at three levels, a split screen for two players, and a time trial against the ghost of your best lap, on three tracks. In a race, your passengers throw fruit at the rivals, and theirs throw back.
 
@@ -85,7 +85,7 @@ Samma is a baby in a motorised stroller instead of a remork. `src/stroller.ts` b
 
 A rating of 3 is the standard remork. Steady is how firmly the carriage follows and how far it may swing before it folds; Fruit is the number in the basket at the start and how well the passengers aim. Everyone has 15 points. `src/skills.ts` turns ratings into handling, on top of the values in the tuning panel, so the bars on the screen are the real thing. Rivals keep their own habits. Each driver has a best lap and a ghost on every track; the best finish at each level is shared. `TRACK=taprohm npx vitest run --dir tools skills --silent=false` prints lap times and races for everyone after a change.
 
-`src/drivers.ts` holds their ratings, clothes, hair, faces and the colours of their remorks. `src/people.ts` dresses them and `src/vehicle.ts` repaints the remork, so a new driver on a remork needs no new model. `npm run bake:portraits` replaces every portrait on the tiles (`src/assets/drivers.webp`) with pictures of the game's own models.
+`src/drivers.ts` holds their ratings, clothes, hair colour and the colours of their remorks. `src/people.ts` dresses them and `src/vehicle.ts` repaints the remork, so a new driver on a remork needs only a new head. `npm run bake:heads` sculpts the five adults' heads (`tools/bake/heads.ts`, into `src/assets/heads.glb`), wraps Bayon's generated portraits of nobody real round them and combs their hair; it takes under a minute and needs Bayon but not Chrome. Run it after changing a hair colour. The faces in the game are therefore not quite those on the tiles. `npm run bake:portraits` replaces every portrait on the tiles (`src/assets/drivers.webp`) with pictures of the game's own models.
 
 `npm run preview:photos` (Mac only) makes portraits from the images in `photos/`, named after the drivers, and writes `photos/portraits.webp` for previewing in `npm run dev`. Copying it to `src/assets/drivers.webp` updates the portraits in the built game as well. Publishing photographs of people needs a licence and their consent. `photos/samma.jpg` is a generated picture of nobody real.
 
@@ -120,7 +120,8 @@ The five rivals drive the same physics as you, through the same controls. `src/r
 | `trees.glb` | Five trees at three distances | about 26,000 → 7,000, 800 and 2 each | 1.6 MB |
 | `riders.glb` | The rivals' driver, two bodies for the player's five adult drivers and two passengers, with bending arms, at two distances and a shadow shape, and seven faces | about 17,000, 5,000 and 800 each | 1.4 MB |
 | `crowd.glb` | Three stalls with sellers, six spectators, the band's players | see the bake log | 1.4 MB |
-| `samma.glb` | Samma, in movable pieces at three levels of detail | see the bake log | 1.0 MB |
+| `heads.glb` | The five adult drivers' heads and hair, at two distances and a shadow shape | about 12,000, 2,800 and 480 each, plus hair | 2.3 MB |
+| `samma.glb` | Samma, in movable pieces at three levels of detail | see the bake log | 0.7 MB |
 | `sky.jpg`, `leaves.webp` | Bayon's sky and undergrowth | | 0.5 MB |
 | `boxing.m4a`, `band.m4a` | Race music and the roadside band | | 1.2 MB |
 | `shouts.m4a` | Eight insults in five voices | | 0.2 MB |

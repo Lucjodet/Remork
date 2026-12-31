@@ -8,7 +8,7 @@ import { abs, clamp, cos, damp, max, min, PI, sin } from './math'
 import type { Attitude } from './jump'
 import { hitchBack, tongue } from './remork'
 import { cast, type Livery, type Look, type Rider } from './drivers'
-import { clothed, dress, person, places, throwing, type People } from './people'
+import { clothed, crowned, dress, person, places, throwing, type People } from './people'
 import { stroller } from './stroller'
 import { contact, settle, surface } from './surface'
 import { Part, plain, wheel, type Finishes, type V } from './workshop'
@@ -394,18 +394,18 @@ function cap(parent: T.Object3D, skin: T.Material, color: number, rest0: V) {
     const r = sin(t) ** 0.82 * grow, tall = 0.088 + 0.012 * max(cos(a), 0)
     return [sin(a) * r * W, base - 0.012 * max(-cos(a), 0) * sin(t) + cos(t) ** 0.8 * tall * grow, zc + cos(a) * r * L]
   }
-  p.sheet(few ? 14 : 48, few ? 5 : 16, (u, v) => at(u * PI * 2, 0.001 + v * (PI / 2 - 0.001)), color, 'cloth')
-  p.sheet(few ? 12 : 40, 2, (u, v) => { const [x, y, z] = at(u * PI * 2, PI / 2, 1.004 - 0.05 * v); return [x, y + 0.012 * v, z] }, 0x2a241e, 'cloth')
+  p.sheet(few ? 14 : 48, few ? 5 : 16, (u, v) => at(u * PI * 2, 0.001 + v * (PI / 2 - 0.001)), color, 'fabric')
+  p.sheet(few ? 12 : 40, 2, (u, v) => { const [x, y, z] = at(u * PI * 2, PI / 2, 1.004 - 0.05 * v); return [x, y + 0.012 * v, z] }, 0x2a241e, 'fabric')
   const peak = (u: number, v: number, drop = 0): V => {
     const a = (2 * u - 1) * 0.98, [x, y, z] = at(a, PI / 2, 0.99), out = v * 0.072 * (1 - (2 * u - 1) ** 4)
     return [x * (1 + 0.1 * v * (1 - (2 * u - 1) ** 2)), y + 0.004 - 0.2 * out - 0.022 * (2 * u - 1) ** 2 * v - drop, z + out]
   }
-  p.sheet(few ? 8 : 26, few ? 2 : 7, peak, color, 'cloth')
-  p.sheet(few ? 8 : 26, few ? 1 : 4, (u, v) => peak(u, v, 0.004), 0x4a4034, 'cloth')
-  p.tube(Array.from({ length: 13 }, (_, i) => peak(i / 12, 1, 0.002)), 0.0028, color, 'cloth', few ? 12 : 36, 5)
+  p.sheet(few ? 8 : 26, few ? 2 : 7, peak, color, 'fabric')
+  p.sheet(few ? 8 : 26, few ? 1 : 4, (u, v) => peak(u, v, 0.004), 0x4a4034, 'fabric')
+  p.tube(Array.from({ length: 13 }, (_, i) => peak(i / 12, 1, 0.002)), 0.0028, color, 'fabric', few ? 12 : 36, 5)
   if (!few) {
-    for (let i = 0; i < 6; i++) p.tube(Array.from({ length: 9 }, (_, k) => at((i / 6) * PI * 2, 0.02 + (k / 8) * (PI / 2 - 0.02), 1.002)), 0.0013, 0x6b5b45, 'cloth', 20, 4)
-    p.add(new T.SphereGeometry(0.0075, 10, 6).scale(1, 0.6, 1), color, 'cloth', at(0, 0.001))
+    for (let i = 0; i < 6; i++) p.tube(Array.from({ length: 9 }, (_, k) => at((i / 6) * PI * 2, 0.02 + (k / 8) * (PI / 2 - 0.02), 1.002)), 0.0013, 0x6b5b45, 'fabric', 20, 4)
+    p.add(new T.SphereGeometry(0.0075, 10, 6).scale(1, 0.6, 1), color, 'fabric', at(0, 0.001))
   }
   return resting(p.build(skin), rest0)
 }
@@ -510,7 +510,7 @@ export function vehicle(look?: { people: People; shine: T.Texture }) {
   const wear = look && clothed(look.people.faces, look.shine), behind = -hitchBack - tongue
   const seated = look ? [person(look.people, 'rider0', seats[0], behind, wear!, light ? 1 : 0), person(look.people, 'rider1', seats[1], behind, wear!, light ? 1 : 0)] : []
   // Both builds of driver are there; whoever is chosen gets one of them.
-  const own = look && clothed(look.people.faces, look.shine), aces = look ? { ace0: person(look.people, 'ace0', saddle, 0, own!, light ? 1 : 0), ace1: person(look.people, 'ace1', saddle, 0, own!, light ? 1 : 0) } : null
+  const own = look && clothed(look.people.heads, look.shine), aces = look ? { ace0: person(look.people, 'ace0', saddle, 0, own!, light ? 1 : 0), ace1: person(look.people, 'ace1', saddle, 0, own!, light ? 1 : 0) } : null
   let driver = aces?.ace0, hat: T.Object3D | undefined, timepiece: T.Object3D | undefined
   if (aces) {
     body.add(...seated.map((r) => r.root))
@@ -523,6 +523,7 @@ export function vehicle(look?: { people: People; shine: T.Texture }) {
   Object.assign(plain, { on: false, dyed: true })
   const spot = new T.Vector3(), up = new T.Vector3()
 
+  const crowns: Record<string, T.Mesh> = {}
   // Built the first time someone chooses it.
   let pram: ReturnType<typeof stroller> | undefined, riding = false
   const m = motion()
@@ -543,10 +544,16 @@ export function vehicle(look?: { people: People; shine: T.Texture }) {
       if (pram) pram.root.visible = riding
       if (who.stroller || !aces || !sign) return
       driver = aces[who.build]
+      // Each driver's head is made the first time someone chooses them.
+      const head = crowns[who.name] ??= crowned(driver, look!.people, who, own!, saddle, light ? 1 : 0)
+      driver.head.removeFromParent()
+      driver.root.add(head)
+      driver.head = head
+      head.add(hat!)
       for (const a of Object.values(aces)) a.root.visible = a === driver
       hat!.visible = !!who.cap
       timepiece!.visible = !!who.watch
-      dress(driver, own!, who)
+      dress(driver, own!, who, look!.people.skin[who.name])
       repaint(frame.root, who.livery)
       painted(board!, who.livery)
       sign.needsUpdate = true

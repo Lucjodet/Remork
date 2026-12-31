@@ -5,30 +5,12 @@
 import { MeshoptSimplifier as M } from 'meshoptimizer/simplifier'
 import { cast } from '../../src/drivers'
 import { cloths } from '../../src/people'
+import { add, clamp, cross, dot, evened, lerp, linear, lines, mid, noise, pleat, random, smooth, sub, unit } from './kit'
 import { ball, carve, egg, limb, melt, mesh, normals, slab, type Field, type P } from './sculpt'
 
 const { abs, atan2, cos, exp, hypot, max, min, sin, sqrt, PI } = Math
-const clamp = (v: number, a = 0, b = 1) => max(a, min(b, v))
-const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t
-const add = (a: P, b: P, k = 1): P => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
-const sub = (a: P, b: P): P => add(a, b, -1)
-const dot = (a: P, b: P) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const unit = (a: P): P => { const l = hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
-const cross = (a: P, b: P): P => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-const mid = (a: P, b: P, t: number) => add(a, sub(b, a), t)
-const hash = (x: number, y: number, z: number) => { const s = sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s) }
-function noise(x: number, y: number, z: number) {
-  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), e = (t: number) => t * t * (3 - 2 * t), u = e(x - i), v = e(y - j), w = e(z - k), l = lerp
-  return l(l(l(hash(i, j, k), hash(i + 1, j, k), u), l(hash(i, j + 1, k), hash(i + 1, j + 1, k), u), v), l(l(hash(i, j, k + 1), hash(i + 1, j, k + 1), u), l(hash(i, j + 1, k + 1), hash(i + 1, j + 1, k + 1), u), v), w)
-}
-const pleat = (x: number, y: number, z: number) => (1 - abs(2 * noise(x, y, z) - 1)) ** 2
-/** The same numbers every time. */
-let seed = 7
-const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
 
 const look = cast.find((d) => d.stroller)!.stroller!
-const linear = (hex: number): P => [16, 8, 0].map((s) => { const c = ((hex >> s) & 255) / 255; return c < 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 }) as P
 
 // The head, about its own middle. The photograph is `px` pixels to a metre
 // here, with its middle at `cx`, `cy`; every feature below was placed on it.
@@ -149,7 +131,7 @@ const front = (x: number, y: number) => { let z = 0.16; for (let i = 0; i < 60; 
 const buckle = front(0, 0.066) + 0.0135
 
 interface Layer { field: Field; low: P; high: P; step: number; cloth: keyof typeof cloths; tint: number; goals: [number, number, number]; uv?: (x: number, y: number, z: number) => [number, number] }
-interface Raw { position: number[]; normal: number[]; color: number[]; uv: number[]; kind: number[]; index: number[]; goals: [number, number, number]; ready?: boolean }
+interface Raw { position: number[]; normal: number[]; color: number[]; uv: number[]; kind: number[]; index: number[]; goals: [number, number, number] }
 
 const box = (points: P[], pad: number): { low: P; high: P } => ({ low: [0, 1, 2].map((k) => min(...points.map((p) => p[k])) - pad) as P, high: [0, 1, 2].map((k) => max(...points.map((p) => p[k])) + pad) as P })
 const whole: Field = (x, y, z) => {
@@ -161,52 +143,6 @@ const whole: Field = (x, y, z) => {
 // The head's picture goes once round it: across is the angle, up is the height.
 const low = -0.122, tall = 0.236, axis = -0.02
 const wrap = (x: number, y: number, z: number): [number, number] => [0.5 + atan2(x, z - axis) / (2 * PI), 1 - (y - low) / tall]
-
-/** The photograph with its light taken out, as linear colour. */
-function evened(photo: Uint8Array, size: number) {
-  const n = size * size, rgb = new Float32Array(n * 3), mask = new Float32Array(n), bright = new Float32Array(n)
-  const inside = (x: number, y: number, ex: number, ey: number, rx: number, ry: number) => hypot((x - ex) / rx, (y - ey) / ry) < 1
-  for (let i = 0; i < n; i++) {
-    for (let k = 0; k < 3; k++) { const c = photo[i * 3 + k] / 255; rgb[i * 3 + k] = c < 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 }
-    const x = i % size, y = (i / size) | 0, l = 0.3 * rgb[i * 3] + 0.55 * rgb[i * 3 + 1] + 0.15 * rgb[i * 3 + 2]
-    bright[i] = max(l, 0.002)
-    // Bare skin only: not hair, eyes, brows, nostrils, mouth, clothes or paper.
-    const face = hypot((x - 985) / 318, (y - 880) / (y < 880 ? 400 : 385)) < 1 && y > 500
-    mask[i] = +(face && !inside(x, y, 842, 814, 112, 44) && !inside(x, y, 1142, 812, 112, 44) && !inside(x, y, 1000, 1088, 135, 78) && !inside(x, y, 1000, 950, 90, 32) && !inside(x, y, 835, 735, 115, 38) && !inside(x, y, 1160, 730, 115, 38))
-  }
-  const blur = (from: Float32Array, r: number) => {
-    let a = from
-    for (let pass = 0; pass < 3; pass++) for (const [step, line] of [[1, size], [size, 1]]) {
-      const b = new Float32Array(n)
-      for (let j = 0; j < size; j++) {
-        let sum = 0
-        const at = (i: number) => a[j * line + clamp(i, 0, size - 1) * step]
-        for (let i = -r; i <= r; i++) sum += at(i)
-        for (let i = 0; i < size; i++) { b[j * line + i * step] = sum / (2 * r + 1); sum += at(i + r + 1) - at(i - r) }
-      }
-      a = b
-    }
-    return a
-  }
-  // Each colour on its own, because light bouncing in the shadows is redder.
-  const soft = blur(mask, 5), weight = blur(mask, 26), tone: P = [0, 1, 2].map((k) => { const v: number[] = []; for (let i = 0; i < n; i += 7) if (mask[i] && i % size < 940) v.push(rgb[i * 3 + k]); return v.sort((a, b) => a - b)[v.length >> 1] }) as P
-  for (let k = 0; k < 3; k++) {
-    const part = new Float32Array(n)
-    for (let i = 0; i < n; i++) part[i] = Math.log(max(rgb[i * 3 + k], 0.003)) * mask[i]
-    const light = blur(part, 26)
-    for (let i = 0; i < n; i++) if (weight[i] > 0.001) {
-      const here = light[i] / weight[i], gain = clamp(exp((Math.log(tone[k]) - here) * 0.86 * smooth(0.001, 0.06, weight[i])), 0.55, 4)
-      let c = rgb[i * 3 + k] * gain
-      const top = tone[k] * 1.12
-      if (c > top) c = top + (c - top) * 0.25 // shine
-      // Shadows in the folds stay, but soft: the game's own light adds to them.
-      const least = tone[k] * 0.84
-      if (c < least) c = lerp(c, least + (c - least) * 0.3, soft[i])
-      rgb[i * 3 + k] = c
-    }
-  }
-  return { rgb, tone }
-}
 
 function picture({ rgb, tone }: ReturnType<typeof evened>, size: number, W_: number, H_: number) {
   const out = new Uint8Array(W_ * H_ * 4), hair = linear(look.hair)
@@ -251,32 +187,27 @@ function picture({ rgb, tone }: ReturnType<typeof evened>, size: number, W_: num
   return out
 }
 
-/** Loose hair: thin ribbons that leave the scalp and follow the way it is combed. */
-function strands(count: number, wide: number, goals: Raw['goals']): Raw {
-  const r: Raw = { position: [], normal: [], color: [], uv: [], kind: [], index: [], goals, ready: true }, tint = linear(look.hair), whorl: P = [0.006, 0.098, -0.05]
+/** Loose hairs that leave the scalp and follow the way it is combed. */
+function strands(count: number) {
+  const out: P[] = [], whorl: P = [0.006, 0.098, -0.05]
   const slope = (p: P): P => { const [n0, n1, n2] = normals(scalp, p); return [n0, n1, n2] }
   for (let q = 0; q < count; q++) {
-    const tuft = q < count * 0.03, fair = 1 + 4 * random() ** 2
+    const tuft = q < count * 0.03
     let p: P
     do {
       const a = random() * 2 * PI, h = random() * 2 - 1, k = sqrt(1 - h * h), d: P = tuft ? unit([-0.02 + 0.13 * (random() - 0.5), 1, -0.02 + 0.2 * (random() - 0.5)]) : [cos(a) * k, h, sin(a) * k]
       p = [0, 0.01, -0.02]
-      for (let i = 0; i < 40; i++) p = add(p, d, max(-scalp(...p), 0.0002))
+      for (let i = 0; i < 40; i++) p = add(p, d, -scalp(...p) * 0.8)
     } while (hairy(...p) < 0.22 + 0.5 * random())
-    const long = (tuft ? 0.03 : 0.022) + 0.02 * random(), steps = tuft ? 7 : 5, swirl = 0.45 + 1.5 * (noise(p[0] * 38, p[1] * 38, p[2] * 38) - 0.5) + 0.3 * (random() - 0.5), rise = tuft ? 1 : 0.02 + 0.6 * random() ** 9, id = random() * 9
+    const long = (tuft ? 0.03 : 0.022) + 0.02 * random(), steps = 5, swirl = 0.45 + 1.5 * (noise(p[0] * 38, p[1] * 38, p[2] * 38) - 0.5) + 0.3 * (random() - 0.5), rise = tuft ? 1 : 0.02 + 0.6 * random() ** 9
     let n = slope(p), way = unit(add(sub(p, whorl), n, -dot(sub(p, whorl), n)))
     way = unit(add(add(way, cross(n, way), swirl), [0, -0.35, p[2] > 0.02 ? 0.1 : 0]))
     if (tuft) way = unit([-0.5 + 0.9 * (random() - 0.5), 0.9, 0.25 + 0.7 * (random() - 0.5)])
-    const width = wide * (0.7 + 0.6 * random())
     for (let i = 0; i <= steps; i++) {
-      const t = i / steps, side = unit(cross(n, way)), half = width * (1 - t) ** 0.6 * 0.5 + 0.00012
-      for (const e of [-1, 1]) {
-        const v = add(p, side, e * half)
-        r.position.push(...add(v, head)); r.normal.push(...unit(add(n, side, e * 0.45))); r.color.push(...tint.map((c) => c * fair)); r.uv.push(id + e * 0.0012, t * 0.05); r.kind.push(cloths.hair, 0, 255, 0)
-      }
-      if (i) { const b = r.position.length / 3; r.index.push(b - 4, b - 3, b - 2, b - 2, b - 3, b - 1) }
+      const t = i / steps
+      out.push(p.map((v) => v * big) as P)
       // The hairline stays short.
-      if (!tuft && i > 1 && hairy(...p) < 0.2 && random() < 0.93) break
+      if (!tuft && i > 1 && hairy(...p) < 0.2 && random() < 0.93) { while (++i <= steps) out.push(p.map((v) => v * big) as P); break }
       p = add(p, way, long / steps)
       if (tuft) { way = unit(add(way, [-0.22, -0.16 * i, 0.05])); n = unit(add([0, 0.3, 1], way, -dot([0, 0.3, 1], way))); continue }
       n = slope(p)
@@ -284,7 +215,7 @@ function strands(count: number, wide: number, goals: Raw['goals']): Raw {
       way = unit(add(add(way, n, -dot(way, n)), [0, -0.12, 0]))
     }
   }
-  return r
+  return lines(out)
 }
 
 const shade = (r: Raw, at: P = [0, 0, 0]) => {
@@ -297,7 +228,10 @@ const shade = (r: Raw, at: P = [0, 0, 0]) => {
 /** One share of the work, so that several can be done at once. */
 export async function samma(part: 'picture' | 'body' | 'head' | 'arms', photo: Uint8Array, size: number, W_: number, H_: number) {
   await M.ready
-  const light = evened(photo, size), { tone } = light
+  const light = evened(photo, size, { lit: 940, strength: 0.86, radius: 26, least: 0.84, shine: 1.12, bare(x, y) {
+    const off = (ex: number, ey: number, rx: number, ry: number) => hypot((x - ex) / rx, (y - ey) / ry) > 1
+    return y > 500 && !off(985, 880, 318, y < 880 ? 400 : 385) && off(842, 814, 112, 44) && off(1142, 812, 112, 44) && off(1000, 1088, 135, 78) && off(1000, 950, 90, 32) && off(835, 735, 115, 38) && off(1160, 730, 115, 38)
+  } }), { tone } = light
   if (part === 'picture') return { map: picture(light, size, W_, H_) }
   const skin = tone.map((v, k) => v * [1.13, 1.15, 1.12][k]) as P
   const shaded = (l: Layer, hidden: Field[] = []): Raw => {
@@ -340,7 +274,7 @@ export async function samma(part: 'picture' | 'body' | 'head' | 'arms', photo: U
     for (let i = 0; i < r.position.length / 3; i++) { let shut = 0; for (const d of [0.003, 0.006, 0.011]) shut += max(0, d - f(...([0, 1, 2].map((k) => r.position[i * 3 + k] + r.normal[i * 3 + k] * d) as P))) / d / 3; r.kind[i * 4 + 2] = 255 * clamp(1.1 - shut * 2, 0.1, 1) }
     return r })
   for (const r of [top, ...ears]) for (let i = 0; i < r.position.length; i++) r.position[i] += head[i % 3]
-  pieces.push({ name: 'head', pivot: head, raws: [top, ...ears, strands(1600, 0.0009, [99999, 0, 0]), strands(380, 0.0022, [0, 99999, 0])] })
+  pieces.push({ name: 'head', pivot: head, raws: [top, ...ears] })
   }
   if (part === 'arms') for (const s of [-1, 1]) {
     const i = s < 0 ? 0 : 1, a = S(s), e = elbow(s), w = W(s), cuff = mid(e, w, 0.88)
@@ -367,7 +301,7 @@ export async function samma(part: 'picture' | 'body' | 'head' | 'arms', photo: U
       for (const r of p.raws) {
         if (!r.goals[level]) continue
         const pos = new Float32Array(r.position), n = pos.length / 3, w = level === 2 ? 0 : 0.12
-        const ix = r.ready || r.index.length / 3 <= r.goals[level] ? r.index : [...M.simplifyWithAttributes(new Uint32Array(r.index), pos, 3, new Float32Array(r.normal), 3, [w, w, w], null, r.goals[level] * 3, 1, ['Prune'])[0]]
+        const ix = r.index.length / 3 <= r.goals[level] ? r.index : [...M.simplifyWithAttributes(new Uint32Array(r.index), pos, 3, new Float32Array(r.normal), 3, [w, w, w], null, r.goals[level] * 3, 1, ['Prune'])[0]]
         const to = new Map<string, number>(), base = o.position.length / 3
         for (let t = 0; t < ix.length; t += 3) {
           const v = [ix[t], ix[t + 1], ix[t + 2]]
@@ -391,5 +325,5 @@ export async function samma(part: 'picture' | 'body' | 'head' | 'arms', photo: U
     }
     sizes.push(`${p.name} ${total.join('/')}`)
   }
-  return { list, sizes: sizes.join(', ') }
+  return { list, sizes: sizes.join(', '), hair: part === 'head' ? strands(2600) : undefined }
 }
