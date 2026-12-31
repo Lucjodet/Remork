@@ -89,13 +89,13 @@ if (job === 'trees') {
 } else if (job === 'giants' || job === 'roots') {
   const plain = doc.createMaterial('stone')
   for (const g of JSON.parse(readFileSync(`${raw}/${job}.json`))) scene.addChild(mesh(doc, buffer, g.name, g, plain))
-} else if (job === 'riders' || job === 'samma') {
-  const people = doc.createMaterial(job).setBaseColorTexture(await photo(doc, 'faces', readFileSync(`${raw}/${job}.rgba`), ...(job === 'riders' ? [1672, 836] : [2048, 1024]), 90, true))
+} else if (['riders', 'samma', 'heads'].includes(job)) {
+  const people = doc.createMaterial(job).setBaseColorTexture(await photo(doc, 'faces', readFileSync(`${raw}/${job}.rgba`), ...{ riders: [1672, 836], samma: [2048, 1024], heads: [1536, 4080] }[job], 90, true))
   const list = JSON.parse(readFileSync(`${raw}/${job}.json`))
   list.forEach((g) => scene.addChild(mesh(doc, buffer, g.name, g, people)))
   const wrists = {}
   for (const g of list) if (g.wrist) (wrists[g.name.split('-')[0]] ??= [])[+g.name.at(-3)] = g.wrist
-  scene.setExtras({ pivots: Object.fromEntries(list.map((g) => [g.name, g.pivot])), wrists })
+  scene.setExtras({ pivots: Object.fromEntries(list.map((g) => [g.name, g.pivot])), wrists, ...(job === 'riders' ? {} : JSON.parse(readFileSync(`${raw}/${job}.more.json`))) })
 } else if (job === 'crowd') {
   const sheet = doc.createMaterial('crowd').setBaseColorTexture(await photo(doc, 'crowd', readFileSync(raw + '/crowd.rgba'), 4096, 2048, 86))
   const list = JSON.parse(readFileSync(raw + '/crowd.json'))

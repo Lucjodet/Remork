@@ -53,6 +53,19 @@ function map(m: T.Object3D) {
   return t
 }
 
+/** The same for people, whose pictures say in their alpha how wet the skin is.
+ *  A canvas would darken the colours by it. */
+async function likeness(m: T.Object3D) {
+  const t = ((m as T.Mesh).material as T.MeshStandardMaterial).map!, from = t.image as ImageBitmap, by = detail.texture / Math.max(from.width, from.height)
+  if (by < 1) {
+    t.image = await createImageBitmap(from, { resizeWidth: Math.round(from.width * by), resizeHeight: Math.round(from.height * by), resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
+    from.close?.()
+    t.needsUpdate = true
+  }
+  t.anisotropy = 8
+  return t
+}
+
 /** The temple, the city gates or the ruins, with the sunlight already in their colours. */
 export async function loadStone(renderer: T.WebGLRenderer, name: 'temple' | 'gates' | 'taprohm') {
   const { scene } = await gltf(renderer).loadAsync(file(name + '.glb'))
@@ -90,14 +103,18 @@ export async function loadCrowd(renderer: T.WebGLRenderer) {
 }
 /** The driver and passengers, in movable pieces at three levels of detail. */
 export async function loadRiders(renderer: T.WebGLRenderer) {
-  const [{ scene }, { scene: small }] = await Promise.all(['riders.glb', 'samma.glb'].map((name) => gltf(renderer).loadAsync(file(name))))
-  const nodes = scene.children as T.Mesh[], young = small.children as T.Mesh[], faces = map(nodes[0]), baby = map(young[0])
-  faces.anisotropy = baby.anisotropy = 8
+  const [{ scene }, { scene: small }, { scene: own }] = await Promise.all(['riders.glb', 'samma.glb', 'heads.glb'].map((name) => gltf(renderer).loadAsync(file(name))))
+  const nodes = scene.children as T.Mesh[], young = small.children as T.Mesh[], grown = own.children as T.Mesh[]
+  const [faces, baby, heads] = await Promise.all([nodes, young, grown].map(([first]) => likeness(first)))
   type V = [number, number, number]
   return {
     faces,
     baby, // the picture that goes round Samma's head
-    parts: Object.fromEntries([...nodes, ...young].map((n) => {
+    heads, // and those for the other drivers, one above the other
+    /** Loose hairs by driver, and the colour of their skin. */
+    hair: { ...own.userData.hair, ...small.userData.hair } as Record<string, string>,
+    skin: own.userData.skin as Record<string, V>,
+    parts: Object.fromEntries([...nodes, ...young, ...grown].map((n) => {
       const g = geometry(n), c = g.attributes.color
       if (c) for (let i = 0; i < c.array.length; i++) c.array[i] *= 2 // stored at half strength
       return [n.name, g]

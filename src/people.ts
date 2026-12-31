@@ -20,8 +20,7 @@ type V = [number, number, number]
 export function clothed(faces: T.Texture, shine: T.Texture, room?: Room) {
   const m = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, envMap: shine, envMapIntensity: 0.6 })
   m.customProgramCacheKey = () => 'people'
-  // One person's own face: a step along the sheet, a tan, and a moustache and stubble.
-  const own = m.userData.own = { step: { value: 0 }, tan: { value: new T.Vector3(1, 1, 1) }, beard: { value: new T.Vector2() }, brim: { value: 9 } }
+  const own = m.userData.own = { brim: { value: 9 } } // hair above this is inside a cap
   m.onBeforeCompile = (s) => {
     openness(s, room)
     s.uniforms.faces = { value: faces }
@@ -32,9 +31,8 @@ export function clothed(faces: T.Texture, shine: T.Texture, room?: Room) {
         #ifdef USE_INSTANCING
           attribute float who;
         #endif
-        uniform float step;
         varying vec3 vRest, vOut; varying vec2 vCloth; varying float vKind, vPicture, vSky, vWho;`)
-      .replace('#include <color_vertex>', `vKind = _kind.x; vPicture = _kind.y / 255.; vSky = _kind.z / 255.; vRest = rest; vOut = normal; vCloth = uv; vColor = color; vWho = step;
+      .replace('#include <color_vertex>', `vKind = _kind.x; vPicture = _kind.y / 255.; vSky = _kind.z / 255.; vRest = rest; vOut = normal; vCloth = uv; vColor = color; vWho = 0.;
         #ifdef USE_INSTANCING
           vWho = who;
           // Each rival's party has its own shirts and its own depth of tan.
@@ -45,7 +43,7 @@ export function clothed(faces: T.Texture, shine: T.Texture, room?: Room) {
         #endif`)
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D faces; uniform vec3 tan; uniform vec2 beard; uniform float brim; varying vec3 vRest, vOut; varying vec2 vCloth; varying float vKind, vPicture, vSky, vWho;
+        uniform sampler2D faces; uniform float brim; varying vec3 vRest, vOut; varying vec2 vCloth; varying float vKind, vPicture, vSky, vWho;
         ${noise}
         float cRough, cHeight, cSheen;
         float ridge(vec3 p) { float r = 1. - abs(2. * noise3(p) - 1.); return r * r; }
@@ -62,13 +60,7 @@ export function clothed(faces: T.Texture, shine: T.Texture, room?: Room) {
             c *= vec3(.80, .78, .78) + vec3(.22, .25, .27) * mottle + .10 * (pore - .5) * thread;
             // Faces stand in a row on the sheet, so a step sideways is a new person.
             vec4 f = texture2D(faces, vCloth + vec2(vPicture > 0. && vCloth.x < .75 ? .25 * vWho : 0., 0.));
-            // Hair on the face. Every face has its nose and mouth in the same place.
-            vec2 at = vec2(abs(fract(vCloth.x * 4.) * 418. - 212.), vCloth.y * 836.);
-            float hairs = .55 + .45 * noise3(vec3(vCloth.x * 900., vCloth.y * 260., 2.));
-            float lip = smoothstep(13., 6., abs(at.y - 296. - .0055 * at.x * at.x)) * smoothstep(54., 40., at.x);
-            float jaw = smoothstep(-6., 22., at.y - mix(302., 196., smoothstep(46., 128., at.x))) * smoothstep(.85, 1.25, length((at - vec2(0., 316.)) / vec2(46., 14.)));
-            f.rgb = mix(f.rgb, vec3(.018, .014, .012), clamp(max(lip * beard.x, jaw * beard.y * .85) * hairs * 1.15 * step(vCloth.x, .75), 0., .93));
-            c = mix(c, f.rgb, vPicture) * tan;
+            c = mix(c, f.rgb, vPicture);
             cRough = mix(.56 + .1 * mottle, mix(.62, .22, smoothstep(.35, .95, f.a)), vPicture);
             cHeight = .00022 * pore * thread + .0006 * mottle * near;
           } else if (k < 6.5) {
@@ -133,8 +125,7 @@ export function clothed(faces: T.Texture, shine: T.Texture, room?: Room) {
             cHeight = .0007 * strand * near; cRough = .74;
           } else if (k < 8.5) {
             float lock_ = noise3(vec3(q.x * 420., q.y * 14., 3.)), fine_ = noise3(vec3(q.x * 1900., q.y * 30., 5.));
-            // Hidden inside a cap, and thinning out strand by strand at the edge.
-            if (vRest.y > brim || (beard.x + beard.y > 0. && q.y > .152 + .05 * noise3(vec3(q.x * 520., 1., 7.)) - .02 * noise3(vec3(q.x * 60., 4., 7.)))) discard;
+            if (vRest.y > brim) discard; // inside a cap
             float comb = noise3(vec3(q.x * 130., q.y * 9., 9.)); c = c * (.35 + .9 * lock_ + .6 * fine_ * near + .5 * comb) + .012 * smoothstep(.55, .9, comb) * lock_;
             cHeight = .0011 * lock_ * near; cRough = .62 + .2 * lock_;
           } else if (k < 9.5) {
@@ -243,29 +234,73 @@ export function person(people: People, name: Who, at: V, back: number, wear: T.M
       },
     }
   })
-  return { root, body, head, arms, y: at[1] }
+  return { root, body, head: head as T.Mesh, arms, y: at[1] }
+}
+
+/** Loose hair, from the lines that tools/bake/kit.ts writes: six points to a
+ *  hair, made into ribbons that get thinner. They turn their edges up a little, so
+ *  each one catches the light as a round hair would. */
+export function combed(lines: string, tint: number, at: V, share: number, wide: number) {
+  const bytes = Uint8Array.from(atob(lines), (c) => c.charCodeAt(0)), all = new Int16Array(bytes.buffer), each = 18, every = Math.round(1 / share), many = Math.floor(all.length / each / every)
+  const n = many * 12, position = new Float32Array(n * 3), normal = new Float32Array(n * 3), color = new Float32Array(n * 3), uv = new Float32Array(n * 2), kind = new Float32Array(n * 4), index = new Uint32Array(many * 30)
+  const p = new T.Vector3(), q = new T.Vector3(), out = new T.Vector3(), side = new T.Vector3(), way = new T.Vector3(), c = new T.Color(tint), gleam = c.g > 0.03 ? 1 : 3.2, get = (h: number, i: number, v: T.Vector3) => v.fromArray(all, h * every * each + i * 3).multiplyScalar(1e-4)
+  for (let h = 0; h < many; h++) {
+    const luck = (h * 0.618034) % 1, fair = 0.8 + gleam * luck * luck, width = wide * (0.7 + 0.6 * ((h * 0.7548777) % 1)) * clamp(get(h, 5, p).distanceTo(get(h, 0, q)) / 0.016, 0.35, 1)
+    for (let i = 0; i < 6; i++) {
+      get(h, i, p)
+      way.copy(get(h, Math.min(i + 1, 5), q)).sub(get(h, Math.max(i - 1, 0), side))
+      out.set(p.x, p.y - 0.02, p.z + 0.015).normalize()
+      side.crossVectors(out, way).normalize()
+      const half = width * (0.5 * (1 - i / 5) ** 0.6 + 0.08)
+      for (const e of [0, 1]) {
+        const v = h * 12 + i * 2 + e, s = e * 2 - 1
+        q.copy(p).addScaledVector(side, s * half).toArray(position, v * 3)
+        q.copy(out).addScaledVector(side, s * 0.6).normalize().toArray(normal, v * 3)
+        color.set([c.r * fair, c.g * fair, c.b * fair], v * 3)
+        uv.set([luck * 9 + s * 0.0006, i * 0.01], v * 2)
+        kind.set([cloths.hair, 0, 255, 0], v * 4)
+      }
+      if (i) { const v = h * 12 + i * 2; index.set([v - 2, v - 1, v, v, v - 1, v + 1], (h * 5 + i - 1) * 6) }
+    }
+  }
+  const g = new T.BufferGeometry()
+  for (const [name, data, size] of [['position', position, 3], ['normal', normal, 3], ['color', color, 3], ['uv', uv, 2], ['_kind', kind, 4]] as const) g.setAttribute(name, new T.BufferAttribute(data, size))
+  g.setIndex(new T.BufferAttribute(index, 1))
+  return placed(g, ...at)
+}
+/** Give a driver's body their own head, and take off the one it had. */
+export function crowned(who: ReturnType<typeof person>, people: People, look: Rider, wear: T.Material, back: V, level: 0 | 1) {
+  const at = who.head.position, rest: V = [at.x + back[0], at.y + back[1], at.z + back[2]]
+  const head = new T.Mesh(placed(people.parts[`${look.name}-head-${level}`].clone(), ...rest), wear)
+  head.position.copy(at)
+  thrifty(head, people.parts[`${look.name}-head-2`])
+  head.receiveShadow = true
+  const hair = new T.Mesh(combed(people.hair[look.name], look.hair, rest, level ? 0.34 : 1, level ? 0.0019 : 0.0009), wear)
+  hair.receiveShadow = true
+  head.add(hair)
+  return head
 }
 
 /** Dress one of the drivers a player can choose. The bodies come undyed; what
  *  each point is made of says which of the driver's colours it takes. */
-export function dress(who: ReturnType<typeof person>, wear: T.Material, look: Rider) {
+export function dress(who: ReturnType<typeof person>, wear: T.Material, look: Rider, skin: V) {
   const c = new T.Color(), { own } = wear.userData
-  own.step.value = look.face
-  own.tan.value.set(...look.tan)
-  own.beard.value.set(look.moustache, look.stubble)
   own.brim.value = look.cap ? who.root.position.y + who.head.position.y + 0.052 : 9
-  const dyes: Record<number, [number, number]> = {
+  const dyes: Record<number, [number | V, number]> = {
+    [cloths.skin]: [skin, cloths.skin],
     [cloths.shirt]: [look.shirt, cloths.shirt], [cloths.plaid]: [look.shirt, look.cuffs ? cloths.plaid : cloths.shirt],
-    [cloths.twill]: [look.trousers, look.stripes ? cloths.stripe : cloths.twill], [cloths.leather]: [look.shoes, cloths.leather], [cloths.hair]: [look.hair, cloths.hair],
+    [cloths.twill]: [look.trousers, look.stripes ? cloths.stripe : cloths.twill], [cloths.leather]: [look.shoes, cloths.leather],
   }
   who.root.traverse((o) => {
     const g = (o as T.Mesh).geometry, kind = g?.attributes._kind as T.BufferAttribute | undefined
-    if (!kind) return
+    if (!kind || o === who.head || o.parent === who.head) return
     const { color } = g.attributes, was: Float32Array = g.userData.was ??= Float32Array.from({ length: kind.count }, (_, i) => kind.getX(i))
     was.forEach((k, i) => {
       const dye = dyes[Math.round(k)]
       if (!dye) return
-      c.set(dye[0]).toArray(color.array, i * 3)
+      if (typeof dye[0] === 'number') c.set(dye[0])
+      else c.setRGB(...dye[0])
+      c.toArray(color.array, i * 3)
       kind.setX(i, dye[1])
     })
     color.needsUpdate = kind.needsUpdate = true

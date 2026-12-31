@@ -6,7 +6,7 @@ import * as T from 'three'
 import { light } from './device'
 import type { Stroller } from './drivers'
 import { abs, clamp, cos, damp, max, min, PI, sin } from './math'
-import { clothed, person, throwing, type People } from './people'
+import { clothed, combed, person, throwing, type People } from './people'
 import { halfTrack, wheelbase } from './remork'
 import { contact, settle, space, surface } from './surface'
 import type { Pose } from './vehicle'
@@ -226,6 +226,11 @@ export function stroller(colors: Stroller, look: { people: People; shine: T.Text
         bulk.push(Float32Array.from(tri))
       }
     }
+  }
+  if (baby) {
+    const { x, y, z } = baby.head.position, hair = new T.Mesh(combed(look.people.hair.Samma, colors.hair, [x, y + hips[1], z + hips[2]], light ? 0.25 : 1, light ? 0.0021 : 0.0008), baby.head.material)
+    hair.receiveShadow = true
+    baby.head.add(hair)
   }
   settle(root, wheels, solid, room, bulk)
   let shadow: T.Mesh | undefined
