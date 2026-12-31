@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "bake": "node tools/bake/run.mjs",
     "bake:heads": "node tools/bake/portrayed.mjs heads",
+    "bake:party": "node tools/bake/portrayed.mjs party",
     "bake:samma": "node tools/bake/portrayed.mjs samma",
     "bake:portraits": "node tools/bake/portraits.mjs",
     "preview:photos": "node tools/bake/photos.mjs",

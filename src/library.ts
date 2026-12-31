@@ -1,6 +1,7 @@
 // Loads the baked Bayon assets. Everything is imported as a URL so the
 // single-file build can carry it inline.
 import * as T from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { detail } from './device'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
@@ -103,22 +104,34 @@ export async function loadCrowd(renderer: T.WebGLRenderer) {
 }
 /** The driver and passengers, in movable pieces at three levels of detail. */
 export async function loadRiders(renderer: T.WebGLRenderer) {
-  const [{ scene }, { scene: small }, { scene: own }] = await Promise.all(['riders.glb', 'samma.glb', 'heads.glb'].map((name) => gltf(renderer).loadAsync(file(name))))
-  const nodes = scene.children as T.Mesh[], young = small.children as T.Mesh[], grown = own.children as T.Mesh[]
-  const [faces, baby, heads] = await Promise.all([nodes, young, grown].map(([first]) => likeness(first)))
+  const [{ scene }, { scene: small }, { scene: own }, { scene: others }] = await Promise.all(['riders.glb', 'samma.glb', 'heads.glb', 'party.glb'].map((name) => gltf(renderer).loadAsync(file(name))))
+  const nodes = scene.children as T.Mesh[], guests = others.children as T.Mesh[], young = small.children as T.Mesh[], grown = own.children as T.Mesh[]
+  const [party, baby, heads] = await Promise.all([guests, young, grown].map(([first]) => likeness(first)))
   type V = [number, number, number]
+  const parts = Object.fromEntries([...nodes, ...young, ...grown, ...guests].map((n) => {
+    const g = geometry(n), c = g.attributes.color
+    if (c) for (let i = 0; i < c.array.length; i++) c.array[i] *= 2 // stored at half strength
+    return [n.name, g]
+  })) as Record<string, T.BufferGeometry>
+  // The rivals and passengers get their heads, under their hats, and skin to match.
+  for (const [who, skin] of Object.entries(others.userData.skin as Record<string, V>)) {
+    for (const [name, g] of Object.entries(parts)) if (name.startsWith(who + '-') && !name.includes('-face-')) {
+      const { color, _kind: kind } = g.attributes
+      for (let i = 0; i < kind.count; i++) if (kind.getX(i) < 0.5) color.setXYZ(i, ...skin)
+    }
+    for (const level of [0, 1, 2]) {
+      const hat = parts[`${who}-head-${level}`], face = parts[`${who}-face-${level}`]
+      parts[`${who}-head-${level}`] = hat ? mergeGeometries([hat, face]) : face
+    }
+  }
   return {
-    faces,
+    party, // the faces of the rivals and of everyone's passengers
     baby, // the picture that goes round Samma's head
     heads, // and those for the other drivers, one above the other
     /** Loose hairs by driver, and the colour of their skin. */
-    hair: { ...own.userData.hair, ...small.userData.hair } as Record<string, string>,
+    hair: { ...own.userData.hair, ...small.userData.hair, ...others.userData.hair } as Record<string, string>,
     skin: own.userData.skin as Record<string, V>,
-    parts: Object.fromEntries([...nodes, ...young, ...grown].map((n) => {
-      const g = geometry(n), c = g.attributes.color
-      if (c) for (let i = 0; i < c.array.length; i++) c.array[i] *= 2 // stored at half strength
-      return [n.name, g]
-    })) as Record<string, T.BufferGeometry>,
+    parts,
     pivots: { ...scene.userData.pivots, ...small.userData.pivots } as Record<string, V>,
     wrists: { ...scene.userData.wrists, ...small.userData.wrists } as Record<string, [V, V]>,
   }

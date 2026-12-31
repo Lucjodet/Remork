@@ -1,11 +1,8 @@
 // The people on a remork: a driver and two passengers. Bodies, clothes and
-// hands are sculpted here; faces are Bayon's own heads and fictional portraits,
-// kept at full sharpness. Positions are metres from the middle of the hips.
+// hands are sculpted here, and hats turned; heads.ts makes the heads. Positions are metres from the middle of the hips.
 import * as T from 'three'
 import { MeshoptSimplifier as M } from 'meshoptimizer/simplifier'
-import { characterMaterial } from '@bayon/src/figure'
-import { makeHead, skin } from '@bayon/src/heads'
-import { bayonMaps } from './models'
+import { skin } from '@bayon/src/heads'
 import { ball, carve, egg, limb, melt, mesh, slab, type Field, type P } from './sculpt'
 import { cloths } from '../../src/people'
 
@@ -80,12 +77,12 @@ interface Pose {
   elbow: (s: number) => P
   top: { cloth: keyof typeof cloths; tint: number; collar: boolean; sleeve: number }
   legs: { cloth: keyof typeof cloths; tint: number; cut: 'shorts' | 'straight' | 'loose' }
-  face: number; hat: 'trilby' | 'sun' | null; tone: number; shoe: number; smile: number; scarf?: boolean
+  hat: 'trilby' | 'sun' | null; tone: number; shoe: number; scarf?: boolean
   sandals?: boolean; rolled?: boolean
   /** No scarf or helmet: a proper neck, and hair with some body. */
   bare?: boolean
 }
-function person(q: Pose, maps: any): Piece[] {
+function person(q: Pose): Piece[] {
   const [cl, sl] = [cos(q.lean), sin(q.lean)], [, hy, hz] = q.hip, g = q.build
   // From the upright torso to the leaning one, and back.
   const place = (x: number, h: number, d: number): P => { const e = d + q.curve * h * h; return [x, hy + h * cl - e * sl, hz + h * sl + e * cl] }
@@ -245,7 +242,7 @@ function person(q: Pose, maps: any): Piece[] {
       }, low: add(neck, [-0.13, -0.24, -0.11]), high: add(neck, [0.13, 0.09, 0.19]), step: 0.0048, cloth: 'krama', tint: 0xffffff, uv: (x, y, z) => { const [h, d] = upright(y, z); return h > 0.4 ? [h * 1.0, abs(atan2(x, d)) * 0.085] : [x, h] }, goals: [1100, 360, 60],
     })
   }
-  const pieces: Piece[] = [{ name: 'body', pivot: [0, 0, 0], layers }, { name: 'head', pivot: head, layers: [], ready: headOf(q, head, maps) }]
+  const pieces: Piece[] = [{ name: 'body', pivot: [0, 0, 0], layers }, { name: 'head', pivot: head, layers: [], ready: hatOf(q, head) }]
   for (const a of arms) {
     const i = a.s < 0 ? 0 : 1, r = w ** 0.7, down = unit(sub(a.E, a.S)), cuff = mid(a.S, a.E, q.top.sleeve)
     const bone = (x: number, y: number, z: number) => melt(limb(x, y, z, a.S, a.E, 0.044 * r, 0.036 * r), egg(x, y, z, mid(a.S, a.E, 0.5), [0.036 * r, 0.07, 0.038 * r]), 0.03)
@@ -299,51 +296,9 @@ function person(q: Pose, maps: any): Piece[] {
   return pieces
 }
 
-/** Bayon's head, its hair, and a new hat. */
-function headOf(q: Pose, at: P, maps: any): Raw[] {
-  const id = q.woman ? 3 : 7, group = new T.Group(), out: Raw[] = []
-  makeHead(group, characterMaterial(maps), id, false)
-  const face = group.children[0] as T.Mesh, g = face.geometry, p = g.attributes.position, nrm = g.attributes.normal, layer = g.attributes.fabric, uv = g.attributes.uv, col = g.attributes.color
-  const faceEnd = 105 * 85, earEnd = faceEnd + 2 * (29 * 13 + 17 * 9), hairEnd = earEnd + 89 * 20
-  const [smile, , cheeks] = [1, 2, 3].map((k) => g.morphAttributes.position[k])
-  const take = (from: number, to: number, cloth: keyof typeof cloths, goals: Raw['goals']) => {
-    const r: Raw = { position: [], normal: [], color: [], uv: [], kind: [], index: [], goals }
-    for (let i = from; i < to; i++) {
-      const k = (a: string) => (p as any)[a](i) + q.smile * ((smile as any)[a](i) + 0.6 * (cheeks as any)[a](i))
-      r.position.push(k('getX') + at[0], k('getY') + at[1], k('getZ') + at[2])
-      r.normal.push(nrm.getX(i), nrm.getY(i), nrm.getZ(i))
-      if (cloth === 'hair') {
-        const [u, v] = [(i - from) % 89 / 88, Math.floor((i - from) / 89) / 19]
-        const c = new T.Color(q.woman ? 0x15110f : 0x1c1917)
-        if (q.bare) {
-          // Combed over from a parting: higher at the front, nothing at the edge.
-          const e = r.position.length - 3, [px, py, pz] = [0, 1, 2].map((k) => r.position[e + k] - at[k]), n = [nrm.getX(i), nrm.getY(i), nrm.getZ(i)]
-          const root = clamp((1 - v) / 0.45), top = clamp((py - 0.045) / 0.06), front = clamp((pz + 0.02) / 0.09)
-          const wave = pleat(px * 26 + pz * 9 + 4, pz * 11 - px * 5, py * 9)
-          const lift = root * root * (3 - 2 * root) * (0.001 + top * (0.004 + 0.016 * front) + 0.0075 * wave * (0.15 + top))
-          for (let k = 0; k < 3; k++) r.position[e + k] += n[k] * lift
-        }
-        r.color.push(c.r, c.g, c.b); r.uv.push(abs(2 * u - 1) * 0.3, v * 0.2); r.kind.push(cloths.hair, 0, 0, 0)
-      } else {
-        const l = layer.getX(i), ear = i >= faceEnd && l > 2.5
-        r.color.push(col.getX(i), col.getY(i), col.getZ(i))
-        // The sheet: men above, women below, the ear in the last place.
-        if (ear) r.uv.push(0.75 + clamp(uv.getX(i)) * 0.25, 1 - clamp(uv.getY(i)) * 0.5)
-        else r.uv.push((clamp(uv.getX(i) * 3 - (id % 3)) + q.face) * 0.25, 1 - 0.5 * (clamp(uv.getY(i) * 3 - (2 - Math.floor(id / 3))) + (q.woman ? 0 : 1)))
-        r.kind.push(cloths.skin, Math.round(255 * (ear ? 1 : i < faceEnd ? clamp(-l - 1) : 0)), 0, 0)
-      }
-    }
-    for (let t = 0; t < g.index!.count; t += 3) { const v = [0, 1, 2].map((k) => g.index!.getX(t + k)); if (v.every((i) => i >= from && i < to)) r.index.push(...v.map((i) => i - from)) }
-    out.push(r)
-  }
-  take(0, faceEnd, 'skin', [3000, 700, 90])
-  take(faceEnd, earEnd, 'skin', [520, 130, 0])
-  take(earEnd, hairEnd, 'hair', [700, 220, 0])
-  if (q.woman) {
-    const f: Field = (x, y, z) => egg(x, y, z, [0, -0.045, -0.108], [0.042, 0.038, 0.034]) - 0.003 * pleat(atan2(x, y + 0.045) * 2, hypot(x, y + 0.045) * 90, 1)
-    const m = mesh(f, [-0.06, -0.1, -0.16], [0.06, 0.01, -0.06], 0.004), n = m.position.length / 3, c = new T.Color(0x15110f)
-    out.push({ position: [...m.position].map((v, i) => v + at[i % 3]), normal: [...m.normal], index: [...m.index], goals: [260, 80, 0], color: Array.from({ length: n * 3 }, (_, i) => c.toArray()[i % 3]), uv: Array.from({ length: n * 2 }, (_, i) => (i % 2 ? hypot(m.position[(i >> 1) * 3], m.position[(i >> 1) * 3 + 1] + 0.045) : abs(atan2(m.position[(i >> 1) * 3], m.position[(i >> 1) * 3 + 1] + 0.045)) * 0.05)), kind: Array.from({ length: n * 4 }, (_, i) => (i % 4 ? 0 : cloths.hair)) })
-  }
+/** A hat, if there is one. The heads are in heads.ts. */
+function hatOf(q: Pose, at: P): Raw[] {
+  const out: Raw[] = []
   if (!q.hat) return out
   // Hats are turned on a lathe with an oval block, then bent by hand.
   const sheet = (n: number, m: number, cloth: keyof typeof cloths, tint: number, goals: Raw['goals'], f: (a: number, v: number) => [number, number, number, number]) => {
@@ -378,47 +333,8 @@ function headOf(q: Pose, at: P, maps: any): Raw[] {
   return out
 }
 
-/** Portraits lined up on the same eyes, nose, mouth and chin, so that any face
- *  fits any head; alpha says how wet the surface is. */
-async function faces(maps: any) {
-  const size = 418, W = size * 4, H = size * 2, image = maps.portraits.image, canvas = document.createElement('canvas')
-  canvas.width = image.width; canvas.height = image.height
-  const x = canvas.getContext('2d', { willReadFrequently: true })!
-  x.drawImage(image, 0, 0)
-  const from = x.getImageData(0, 0, canvas.width, canvas.height).data, cell = canvas.width / 3
-  // Nose centre, eye height, half eye spacing, nose, lips, chin: heads.ts.
-  const marks: Record<number, number[]> = { 2: [214, 182, 64, 280, 325, 412], 3: [214, 183, 65, 280, 322, 413], 4: [210, 173, 64, 269, 314, 408], 5: [216, 170, 66, 267, 309, 403], 6: [218, 180, 66, 277, 321, 413], 7: [212, 172, 68, 275, 316, 410], 8: [214, 175, 66, 274, 320, 411] }
-  const out = new Uint8Array(W * H * 4), lin = (v: number) => (v / 255) ** 2.2, srgb = (v: number) => Math.round(255 * clamp(v) ** (1 / 2.2))
-  ;[[5, 7, 2, 8], [3, 4, 6]].forEach((row, r) => row.forEach((id, c) => {
-    const a = marks[r ? 3 : 7], b = marks[id], tone = new T.Color(skin[r ? 3 : 7]), own = new T.Color(skin[id]), gain = [0.81 * tone.r / own.r, 0.76 * tone.g / own.g, 0.71 * tone.b / own.b]
-    const ys = [[0, max(0, b[1] - a[1] * b[2] / a[2])], [a[1], b[1]], [a[3], b[3]], [a[4], b[4]], [a[5], b[5]], [size, size]]
-    for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
-      let k = 0
-      while (k < ys.length - 2 && j > ys[k + 1][0]) k++
-      const sy = ys[k][1] + ((j - ys[k][0]) / (ys[k + 1][0] - ys[k][0])) * (ys[k + 1][1] - ys[k][1]), sx = b[0] + ((i - a[0]) * b[2]) / a[2]
-      const fx = clamp(sx, 1, size - 3) * cell / size + (id % 3) * cell, fy = clamp(sy, 1, size - 3) * cell / size + Math.floor(id / 3) * cell, x0 = Math.floor(fx), y0 = Math.floor(fy), u = fx - x0, v = fy - y0
-      const o = ((r * size + j) * W + c * size + i) * 4
-      for (let n = 0; n < 3; n++) { const s = (p: number, q: number) => lin(from[((y0 + q) * canvas.width + x0 + p) * 4 + n]); out[o + n] = srgb(((s(0, 0) * (1 - u) + s(1, 0) * u) * (1 - v) + (s(0, 1) * (1 - u) + s(1, 1) * u) * v) * gain[n]) }
-      const eye = 1 - clamp((hypot((abs(i - a[0]) - a[2]) / 21, (j - a[1]) / 8) - 0.75) * 4), lip = 1 - clamp((hypot((i - a[0]) / 46, (j - a[4]) / 15) - 0.7) * 3)
-      out[o + 3] = 70 + 185 * max(eye, 0.4 * lip)
-    }
-  }))
-  // The ear, its colour scaled to match the skin around it.
-  const ear = maps.dermis.image, tone = new T.Color(skin[3])
-  canvas.width = canvas.height = size
-  x.drawImage(ear, ear.width * 0.004, ear.height * 0.504, ear.width * 0.492, ear.height * 0.492, 0, 0, size, size)
-  const e = x.getImageData(0, 0, size, size).data
-  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
-    const o = ((size + j) * W + 3 * size + i) * 4, s = (j * size + i) * 4
-    ;[2.07 * tone.r, 6.06 * tone.g, 9.8 * tone.b].forEach((k, n) => { out[o + n] = srgb(lin(e[s + n]) * k) })
-    out[o + 3] = 70
-  }
-  await fetch('/save/riders.rgba', { method: 'POST', body: out })
-}
-
 export async function riders() {
   await M.ready
-  const maps = await bayonMaps()
   // The handlebar grip, from vehicle.ts, seen from the driver's saddle.
   const c = cos(-0.36), s = sin(-0.36), fork = (p: P): P => [p[0], 0.29 + p[1] * c - p[2] * s, 0.68 + p[1] * s + p[2] * c]
   const saddle: P = [0, 0.85, -0.25], grip = (side: number) => { const a = fork([side * 0.25, 0.762, -0.066]), b = fork([side * 0.37, 0.76, -0.165]); return { at: sub(mid(a, b, 0.55), saddle), axis: unit(sub(b, a)) } }
@@ -432,35 +348,35 @@ export async function riders() {
     person({
       name: 'driver', ...riding,
       top: { cloth: 'polo', tint: 0xffffff, collar: true, sleeve: 0.62 }, legs: { cloth: 'twill', tint: 0x2c2e33, cut: 'straight' },
-      face: 0, hat: null, tone: 7, shoe: 0x33241a, smile: 0.25, scarf: true,
-    }, maps),
+      hat: null, tone: 7, shoe: 0x33241a, scarf: true,
+    }),
     person({
       name: 'rider0', woman: false, hip: [0, 0.02, 0], seat: -0.05, lean: -0.13, curve: 0.2, build: 1.1,
       knee: bend([0.085, 0.015, 0.01], [0.135, -0.385, 0.36], 0.42, 0.4, [0.12, 1, 0.8]), ankle: [0.135, -0.385, 0.36], toe: -0.468,
       wrists: (k) => ({ at: [k * 0.135, 0.108, 0.245], D: unit([-k * 0.1, -0.22, 1]), N: unit([k * 0.15, 1, 0.2]), curl: [0.32, 0.4, 0.25], spread: 0.09 }),
       elbow: (k) => [k * 0.8, -0.5, -0.6],
       top: { cloth: 'shirt', tint: 0x86a3b8, collar: true, sleeve: 0.68 }, legs: { cloth: 'twill', tint: 0x8d7a5c, cut: 'shorts' },
-      face: 1, hat: 'trilby', tone: 7, shoe: 0x3d4a58, smile: 0.9,
-    }, maps),
+      hat: 'trilby', tone: 7, shoe: 0x3d4a58,
+    }),
     person({
       name: 'rider1', woman: true, hip: [0, 0.015, 0], seat: -0.05, lean: -0.1, curve: 0.14, build: 0.96,
       knee: bend([0.085, 0.01, 0.01], [0.095, -0.385, 0.34], 0.41, 0.39, [0.05, 1, 0.8]), ankle: [0.095, -0.385, 0.34], toe: -0.468,
       wrists: (k) => ({ at: [k * 0.085, 0.105, 0.215], D: unit([-k * 0.42, -0.18, 1]), N: unit([k * 0.1, 1, 0.2]), curl: [0.28, 0.35, 0.25], spread: 0.05 }),
       elbow: (k) => [k * 0.8, -0.6, -0.5],
       top: { cloth: 'blouse', tint: 0xd8cfc0, collar: false, sleeve: 0.55 }, legs: { cloth: 'print', tint: 0x2b4a63, cut: 'loose' },
-      face: 0, hat: 'sun', tone: 3, shoe: 0x6b4a30, smile: 1,
-    }, maps),
+      hat: 'sun', tone: 3, shoe: 0x6b4a30,
+    }),
     // The drivers to choose from. Their colours are put on by src/drivers.ts.
     person({
       name: 'ace0', ...riding, build: 0.97,
       top: { cloth: 'shirt', tint: 0xffffff, collar: true, sleeve: 0.66 }, legs: { cloth: 'twill', tint: 0xffffff, cut: 'straight' },
-      face: 0, hat: null, tone: 7, shoe: 0xffffff, smile: 0.7, sandals: true, bare: true,
-    }, maps),
+      hat: null, tone: 7, shoe: 0xffffff, sandals: true, bare: true,
+    }),
     person({
       name: 'ace1', ...riding, build: 1.1,
       top: { cloth: 'shirt', tint: 0xffffff, collar: true, sleeve: 0.86 }, legs: { cloth: 'twill', tint: 0xffffff, cut: 'straight' },
-      face: 0, hat: null, tone: 7, shoe: 0xffffff, smile: 0.5, rolled: true, bare: true,
-    }, maps),
+      hat: null, tone: 7, shoe: 0xffffff, rolled: true, bare: true,
+    }),
   ]
   const out: object[] = [], sizes: string[] = []
   for (const [i, name] of ['driver', 'rider0', 'rider1', 'ace0', 'ace1'].entries()) for (const p of list[i]) {
@@ -488,6 +404,6 @@ export async function riders() {
     }
     sizes.push(`${name}-${p.name} ${total.join('/')}`)
   }
-  await Promise.all([faces(maps), fetch('/save/riders.json', { method: 'POST', body: JSON.stringify(out) })])
+  await fetch('/save/riders.json', { method: 'POST', body: JSON.stringify(out) })
   return sizes.join(', ')
 }

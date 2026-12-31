@@ -8,7 +8,7 @@ import { abs, clamp, cos, damp, max, min, PI, sin } from './math'
 import type { Attitude } from './jump'
 import { hitchBack, tongue } from './remork'
 import { cast, type Livery, type Look, type Rider } from './drivers'
-import { clothed, crowned, dress, person, places, throwing, type People } from './people'
+import { clothed, combed, crowned, dress, person, places, throwing, type People } from './people'
 import { stroller } from './stroller'
 import { contact, settle, surface } from './surface'
 import { Part, plain, wheel, type Finishes, type V } from './workshop'
@@ -507,8 +507,14 @@ export function vehicle(look?: { people: People; shine: T.Texture }) {
     }
   }
   if (!look) haunt(frame.root)
-  const wear = look && clothed(look.people.faces, look.shine), behind = -hitchBack - tongue
+  const wear = look && clothed(look.people.party, look.shine), behind = -hitchBack - tongue
   const seated = look ? [person(look.people, 'rider0', seats[0], behind, wear!, light ? 1 : 0), person(look.people, 'rider1', seats[1], behind, wear!, light ? 1 : 0)] : []
+  // Loose hair, under their hats
+  seated.forEach((r, i) => {
+    const { x, y, z } = r.head.position, hair = new T.Mesh(combed(look!.people.hair['rider' + i], 0x1a1715, [seats[i][0] + x, seats[i][1] + y, seats[i][2] + z + behind], light ? 0.34 : 1, light ? 0.0019 : 0.0009), wear)
+    hair.receiveShadow = true
+    r.head.add(hair)
+  })
   // Both builds of driver are there; whoever is chosen gets one of them.
   const own = look && clothed(look.people.heads, look.shine), aces = look ? { ace0: person(look.people, 'ace0', saddle, 0, own!, light ? 1 : 0), ace1: person(look.people, 'ace1', saddle, 0, own!, light ? 1 : 0) } : null
   let driver = aces?.ace0, hat: T.Object3D | undefined, timepiece: T.Object3D | undefined

@@ -31,10 +31,12 @@ export function clothed(faces: T.Texture, shine: T.Texture, room?: Room) {
         #ifdef USE_INSTANCING
           attribute float who;
         #endif
-        varying vec3 vRest, vOut; varying vec2 vCloth; varying float vKind, vPicture, vSky, vWho;`)
-      .replace('#include <color_vertex>', `vKind = _kind.x; vPicture = _kind.y / 255.; vSky = _kind.z / 255.; vRest = rest; vOut = normal; vCloth = uv; vColor = color; vWho = 0.;
+        varying vec3 vRest, vOut; varying vec2 vCloth; varying float vKind, vPicture, vSky;`)
+      .replace('#include <color_vertex>', `vKind = _kind.x; vPicture = _kind.y / 255.; vSky = _kind.z / 255.; vRest = rest; vOut = normal; vCloth = uv; vColor = color;
         #ifdef USE_INSTANCING
-          vWho = who;
+          // Faces are above each other on the sheet, five men and four women; the ears
+          // are in the corner. A step down is a new person.
+          if (_kind.y > 0. && (uv.x < .5 || uv.y < .8)) { float row = floor(uv.y * 5.); vCloth.y += (mod(row + who, uv.x < .5 ? 5. : 4.) - row) / 5.; }
           // Each rival's party has its own shirts and its own depth of tan.
           #ifdef USE_INSTANCING_COLOR
             if (_kind.x > .5 && _kind.x < 3.5) vColor *= instanceColor;
@@ -43,7 +45,7 @@ export function clothed(faces: T.Texture, shine: T.Texture, room?: Room) {
         #endif`)
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D faces; uniform float brim; varying vec3 vRest, vOut; varying vec2 vCloth; varying float vKind, vPicture, vSky, vWho;
+        uniform sampler2D faces; uniform float brim; varying vec3 vRest, vOut; varying vec2 vCloth; varying float vKind, vPicture, vSky;
         ${noise}
         float cRough, cHeight, cSheen;
         float ridge(vec3 p) { float r = 1. - abs(2. * noise3(p) - 1.); return r * r; }
@@ -58,8 +60,7 @@ export function clothed(faces: T.Texture, shine: T.Texture, room?: Room) {
             float mottle = noise3(p * 30.) * .5 + noise3(p * 85.) * .5, pore = noise3(p * 900.);
             c = mix(c, vec3(dot(c, vec3(.35, .5, .15))), .13);
             c *= vec3(.80, .78, .78) + vec3(.22, .25, .27) * mottle + .10 * (pore - .5) * thread;
-            // Faces stand in a row on the sheet, so a step sideways is a new person.
-            vec4 f = texture2D(faces, vCloth + vec2(vPicture > 0. && vCloth.x < .75 ? .25 * vWho : 0., 0.));
+            vec4 f = texture2D(faces, vCloth);
             c = mix(c, f.rgb, vPicture);
             cRough = mix(.56 + .1 * mottle, mix(.62, .22, smoothstep(.35, .95, f.a)), vPicture);
             cHeight = .00022 * pore * thread + .0006 * mottle * near;
@@ -198,7 +199,10 @@ export function person(people: People, name: Who, at: V, back: number, wear: T.M
   root.position.set(...at)
   const pivot = (id: string) => new T.Vector3(...people.pivots[`${name}-${id}-0`])
   const piece = (id: string) => {
-    const p = pivot(id), g = people.parts[`${name}-${id}-${level}`].clone(), mesh = new T.Mesh(placed(g, at[0] + p.x, at[1] + p.y, at[2] + p.z + back), wear)
+    // The drivers to choose from get a head from `crowned`.
+    const p = pivot(id), g = people.parts[`${name}-${id}-${level}`]?.clone()
+    if (!g) { const none = new T.Mesh(new T.BufferGeometry(), wear); none.position.copy(p); root.add(none); return none }
+    const mesh = new T.Mesh(placed(g, at[0] + p.x, at[1] + p.y, at[2] + p.z + back), wear)
     mesh.position.copy(p)
     thrifty(mesh, people.parts[`${name}-${id}-2`])
     mesh.receiveShadow = true
