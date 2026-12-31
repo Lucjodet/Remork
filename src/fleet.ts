@@ -29,12 +29,12 @@ function sitting(people: People, wear: T.Material, who: ['driver' | 'rider0' | '
   return mesh.geometry
 }
 
-/** Which faces a party has, as steps along the sheet, and their shirts. */
-const faces = [1, 2, 0, 1, 2], shirts = [0xffffff, 0xd9b48a, 0x9db7a0, 0xc98f86, 0xb9a9c9]
+/** Which faces a party has, as steps down the sheet, and their shirts. */
+const faces = [1, 3, 2, 4, 0], shirts = [0xffffff, 0xd9b48a, 0x9db7a0, 0xc98f86, 0xb9a9c9]
 
 export function fleet({ people, shine }: { people: People; shine: T.Texture }, colors: number[]) {
   const group = new T.Group(), many = colors.length
-  const paint = surface(shine), wear = clothed(people.faces, shine), behind = -hitchBack - tongue
+  const paint = surface(shine), wear = clothed(people.party, shine), behind = -hitchBack - tongue
   plain.on = true
   const frame = chassis(paint, null)
   plain.on = false

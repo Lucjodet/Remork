@@ -62,7 +62,7 @@ await MeshoptEncoder.ready
 const doc = new Document()
 doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE })
 doc.createExtension(KHRMeshQuantization).setRequired(true)
-if (!['giants', 'roots'].includes(job)) doc.createExtension(job === 'trees' ? KHRTextureBasisu : EXTTextureWebP).setRequired(true)
+if (!['giants', 'roots', 'riders'].includes(job)) doc.createExtension(job === 'trees' ? KHRTextureBasisu : EXTTextureWebP).setRequired(true)
 const buffer = doc.createBuffer(), scene = doc.createScene()
 if (job === 'trees') {
   const { default: sharp } = await import('sharp')
@@ -89,10 +89,12 @@ if (job === 'trees') {
 } else if (job === 'giants' || job === 'roots') {
   const plain = doc.createMaterial('stone')
   for (const g of JSON.parse(readFileSync(`${raw}/${job}.json`))) scene.addChild(mesh(doc, buffer, g.name, g, plain))
-} else if (['riders', 'samma', 'heads'].includes(job)) {
-  const people = doc.createMaterial(job).setBaseColorTexture(await photo(doc, 'faces', readFileSync(`${raw}/${job}.rgba`), ...{ riders: [1672, 836], samma: [2048, 1024], heads: [1536, 4080] }[job], 90, true))
+} else if (['riders', 'samma', 'heads', 'party'].includes(job)) {
+  const people = doc.createMaterial(job)
+  if (job !== 'riders') people.setBaseColorTexture(await photo(doc, 'faces', readFileSync(`${raw}/${job}.rgba`), ...{ samma: [2048, 1024], heads: [1536, 4080], party: [2048, 2040] }[job], 90, true))
   const list = JSON.parse(readFileSync(`${raw}/${job}.json`))
-  list.forEach((g) => scene.addChild(mesh(doc, buffer, g.name, g, people)))
+  // A bare head is only a place: the head itself is in another file.
+  for (const g of list) if (g.index.length) scene.addChild(mesh(doc, buffer, g.name, g, people))
   const wrists = {}
   for (const g of list) if (g.wrist) (wrists[g.name.split('-')[0]] ??= [])[+g.name.at(-3)] = g.wrist
   scene.setExtras({ pivots: Object.fromEntries(list.map((g) => [g.name, g.pivot])), wrists, ...(job === 'riders' ? {} : JSON.parse(readFileSync(`${raw}/${job}.more.json`))) })
