@@ -2,7 +2,7 @@
 // part is drawn once for all five, so a full grid costs about ten draw calls.
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { clothed, person, places, thrifty, throwing, type People } from './people'
+import { clothed, person, places, still, thrifty, throwing, type People } from './people'
 import { contact, surface } from './surface'
 import { cartR, chassis, helmet, motion, saddle, seats, type Pose } from './vehicle'
 import { hitchBack, tongue } from './remork'
@@ -18,10 +18,9 @@ function sitting(people: People, wear: T.Material, who: ['driver' | 'rider0' | '
     const loose: T.Object3D[] = name === 'rider0' ? p.arms[0].pieces : []
     for (const o of p.root.children as T.Mesh[]) {
       if (loose.includes(o)) continue
-      const g = o.geometry.clone(), all = g.index!, { count } = g.drawRange
-      const cut = (from: number, to: number) => { const c = g.clone(); c.setIndex(new T.BufferAttribute((all.array as Uint32Array).slice(from, to), 1)); return c.applyMatrix4(o.matrixWorld) }
-      near.push(cut(0, Math.min(count, all.count)))
-      if (all.count > count) far.push(cut(count, all.count))
+      const both = still(o)
+      near.push(both.near)
+      if (both.far) far.push(both.far)
     }
   }
   const mesh = new T.Mesh(mergeGeometries(near))

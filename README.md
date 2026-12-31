@@ -1,6 +1,6 @@
 # Remork
 
-**[Play it in the browser](https://lucjodet.github.io/Remork/)** (computer, tablet or phone; about 26 MB to load)
+**[Play it in the browser](https://lucjodet.github.io/Remork/)** (computer, tablet or phone; about 25 MB to load)
 
 A tuk-tuk racing game in the temples of Angkor, built up to the second track of phase 4 in the [game plan](TukTuk-racing-plan.md): three-lap races against five rivals at three levels, a split screen for two players, and a time trial against the ghost of your best lap, on three tracks. In a race, your passengers throw fruit at the rivals, and theirs throw back.
 
@@ -119,8 +119,8 @@ The five rivals drive the same physics as you, through the same controls. `src/r
 | `vista.webp` | Bayon from afar, for the end of the avenue | | 0.03 MB |
 | `trees.glb` | Five trees at three distances | about 26,000 → 7,000, 800 and 2 each | 1.6 MB |
 | `riders.glb` | The rivals' driver, two bodies for the player's five adult drivers and two passengers, with bending arms and hats but no heads, at two distances and a shadow shape | about 12,000, 3,500 and 700 each | 0.8 MB |
-| `party.glb` | Heads for the rivals and passengers, with nine faces, at two distances and a shadow shape | about 8,000, 1,700 and 200 each | 0.9 MB |
-| `crowd.glb` | Three stalls with sellers, six spectators, the band's players | see the bake log | 1.4 MB |
+| `party.glb` | Heads for the rivals, the passengers and everyone beside the road, with nine faces and two monks', at two distances and a shadow shape | about 8,000, 1,700 and 200 each | 1.1 MB |
+| `crowd.glb` | Bodies for four spectators, a monk and two sellers, at two distances. The stalls and the band's shelter are built in code (`src/stalls.ts`, `src/band.ts`) | about 6,000 and 1,000 each | 0.6 MB |
 | `heads.glb` | The five adult drivers' heads and hair, at two distances and a shadow shape | about 12,000, 2,800 and 480 each, plus hair | 2.3 MB |
 | `samma.glb` | Samma, in movable pieces at three levels of detail | see the bake log | 0.7 MB |
 | `sky.jpg`, `leaves.webp` | Bayon's sky and undergrowth | | 0.5 MB |

@@ -5,7 +5,7 @@ import { causeway, vista, wall } from './causeway'
 import { detail } from './device'
 import { grain } from './ground'
 import { jungle } from './jungle'
-import { file, loadCrowd, loadRiders, loadShapes, loadStone, loadTrees } from './library'
+import { file, loadRiders, loadShapes, loadStone, loadTrees } from './library'
 import { abutments, moat } from './moat'
 import { roadside } from './roadside'
 import { giants as trunks, walls } from './ruins'
@@ -51,6 +51,15 @@ function sky(map: T.Texture) {
   return dome
 }
 
+/** Reflections for painted metal: the same sky over dark trees. */
+function reflections(renderer: T.WebGLRenderer, strip: T.Texture) {
+  const pmrem = new T.PMREMGenerator(renderer), small = new T.Scene()
+  small.add(sky(strip), new T.Mesh(new T.CylinderGeometry(90, 90, 40, 24, 1, true).translate(0, -4, 0), new T.MeshBasicMaterial({ color: 0x2a3018, side: T.BackSide })), new T.Mesh(new T.CircleGeometry(100, 24).rotateX(-Math.PI / 2).translate(0, -3, 0), new T.MeshBasicMaterial({ color: 0x6e5d47 })))
+  const shine = pmrem.fromScene(small, 0.02, 0.1, 700).texture
+  pmrem.dispose()
+  return shine
+}
+
 /** Bayon's 2026 daylight. The buildings already carry it in their colours. */
 export function daylight(scene: T.Scene) {
   const sun = new T.DirectionalLight(0xffe7c9, 4.87), ambient = new T.HemisphereLight(0xc9e1ff, 0xffdbb1, 1.44), bounce = new T.DirectionalLight(0xffeed8, 0.46)
@@ -67,10 +76,11 @@ export function daylight(scene: T.Scene) {
 
 export async function look(scene: T.Scene, renderer: T.WebGLRenderer, site: ReturnType<typeof scenery>) {
   const image = (name: string) => new T.TextureLoader().loadAsync(file(name))
-  const [stone, wood, crowd, strip, leaves, people] = await Promise.all([
-    loadStone(renderer, ({ bayon: 'temple', angkor: 'gates', taprohm: 'taprohm' } as const)[course.id]), loadTrees(renderer), loadCrowd(renderer), image('sky.jpg'), image('leaves.webp'), loadRiders(renderer),
+  const [stone, wood, strip, leaves, people] = await Promise.all([
+    loadStone(renderer, ({ bayon: 'temple', angkor: 'gates', taprohm: 'taprohm' } as const)[course.id]), loadTrees(renderer), image('sky.jpg'), image('leaves.webp'), loadRiders(renderer),
   ])
-  const dome = sky(strip), trees = jungle(wood, site.trees), plants = undergrowth(leaves), stands = roadside(crowd, site), players = band(crowd)
+  const shine = reflections(renderer, strip)
+  const dome = sky(strip), trees = jungle(wood, site.trees), plants = undergrowth(leaves), stands = roadside(people, shine, site), players = band(people, shine)
   grain.value = wood.grain
   wood.grain.anisotropy = 8
   scene.add(stone, dome, trees.group, plants.group, stands.group, players.group)
@@ -85,11 +95,6 @@ export async function look(scene: T.Scene, renderer: T.WebGLRenderer, site: Retu
     scene.add(walls(), great.group)
     giants = great
   }
-  // Reflections for painted metal: the same sky over dark trees.
-  const pmrem = new T.PMREMGenerator(renderer), small = new T.Scene()
-  small.add(sky(strip), new T.Mesh(new T.CylinderGeometry(90, 90, 40, 24, 1, true).translate(0, -4, 0), new T.MeshBasicMaterial({ color: 0x2a3018, side: T.BackSide })), new T.Mesh(new T.CircleGeometry(100, 24).rotateX(-Math.PI / 2).translate(0, -3, 0), new T.MeshBasicMaterial({ color: 0x6e5d47 })))
-  const shine = pmrem.fromScene(small, 0.02, 0.1, 700).texture
-  pmrem.dispose()
   return {
     people,
     shine,

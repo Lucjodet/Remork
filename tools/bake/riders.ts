@@ -1,4 +1,4 @@
-// The people on a remork: a driver and two passengers. Bodies, clothes and
+// The people on a remork, a driver and two passengers, and those beside the road. Bodies, clothes and
 // hands are sculpted here, and hats turned; heads.ts makes the heads. Positions are metres from the middle of the hips.
 import * as T from 'three'
 import { MeshoptSimplifier as M } from 'meshoptimizer/simplifier'
@@ -8,6 +8,7 @@ import { cloths } from '../../src/people'
 
 const { abs, atan2, cos, hypot, max, min, sin, sqrt, PI } = Math
 const clamp = (v: number, a = 0, b = 1) => max(a, min(b, v))
+const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
 const add = (a: P, b: P, k = 1): P => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
 const sub = (a: P, b: P): P => add(a, b, -1)
 const dot = (a: P, b: P) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -76,11 +77,15 @@ interface Pose {
   wrists: (s: number) => { at: P; D: P; N: P; curl: [number, number, number]; spread: number }
   elbow: (s: number) => P
   top: { cloth: keyof typeof cloths; tint: number; collar: boolean; sleeve: number }
-  legs: { cloth: keyof typeof cloths; tint: number; cut: 'shorts' | 'straight' | 'loose' }
+  legs: { cloth: keyof typeof cloths; tint: number; cut: 'shorts' | 'straight' | 'loose' | 'skirt' }
   hat: 'trilby' | 'sun' | null; tone: number; shoe: number; scarf?: boolean
   sandals?: boolean; rolled?: boolean
   /** No scarf or helmet: a proper neck, and hair with some body. */
   bare?: boolean
+  /** On their feet, which are at the origin, and only ever seen from the road. */
+  stand?: boolean
+  /** Things in a hand (0 is the right) or, with no hand, against the body. */
+  holds?: { hand?: 0 | 1; field: Field; at: P; reach: number; cloth: keyof typeof cloths; tint: number }[]
 }
 function person(q: Pose): Piece[] {
   const [cl, sl] = [cos(q.lean), sin(q.lean)], [, hy, hz] = q.hip, g = q.build
@@ -105,7 +110,14 @@ function person(q: Pose): Piece[] {
     return melt(f, egg(x, h, d, [0, -0.015, 0.004], [0.165 + more, 0.1, 0.128 + more]), 0.06)
   }
   const round = (x: number, y: number, z: number): [number, number] => { const [h, d] = upright(y, z); return q.top.cloth === 'shirt' ? [x + (d < 0 ? 0.5 : 0), h] : [abs(atan2(x, d + 0.02)) * 0.15, h] }
-  const shirt: Field = (x, y, z) => {
+  const monk = q.top.cloth === 'robe'
+  /** A robe over the left shoulder only, its edge rolled. */
+  const robe: Field = (x, y, z) => {
+    const [h, d] = upright(y, z), over = (h - 0.27 - 1.15 * x) * 0.62, body = torso(x, y, z, 0.016)
+    const f = max(body - 0.013 * pleat((h - 1.1 * x) * 11 + 1.6 * noise(x * 6, h * 6, d * 6), d * 3, 1) + 0.004, over, -(h + 0.09))
+    return melt(f, max(hypot(body - 0.004, over) - 0.013, h - 0.47), 0.008)
+  }
+  const shirt: Field = monk ? robe : (x, y, z) => {
     const [h, d] = upright(y, z), a = abs(x)
     let f = torso(x, y, z, 0.011)
     // Cloth piles up at the lap and pulls from the armpits.
@@ -136,7 +148,20 @@ function person(q: Pose): Piece[] {
     return melt(f, egg(x, y, z, add(mid(K, A, 0.3), [0, 0, -0.02]), [0.043, 0.1, 0.043]), 0.03)
   }
   const { cut } = q.legs
-  const pants: Field = (x, y, z) => {
+  /** Nothing below the waist shows through a loose shirt on someone standing. */
+  const tucked: Field = (x, y, z) => {
+    const f = pants(x, y, z)
+    if (!q.stand || monk) return f
+    const [h, d] = upright(y, z)
+    return h + 0.05 + 0.012 * sin(x * 21) - 0.03 * clamp(d / 0.12) > 0 ? max(f, shirt(x, y, z) + 0.012) : f
+  }
+  /** A wrapped skirt to the ankles, hanging in folds from the hips. */
+  const skirt: Field = (x, y, z) => {
+    const t = clamp((hy + 0.03 - y) / (hy - 0.14)), a = atan2(x, z - hz), rx = 0.158 + 0.02 * t + 0.012 * sin(t * PI), rz = 0.122 + 0.038 * t
+    const fold = (monk ? 0.022 : 0.015) * pleat(a * 2.1 + 0.5 * noise(y * 3, a, 2), y * 1.1, 4) * (0.25 + t) + (monk ? 0.012 * smooth(0.05, 0.0, abs(a - 0.5 + 0.35 * t)) : 0)
+    return max((hypot(x / rx, (z - hz) / rz) - 1) * rz * 0.92 - fold, y - hy - 0.055, 0.135 + 0.012 * sin(a * 3) - y)
+  }
+  const pants: Field = cut === 'skirt' ? skirt : (x, y, z) => {
     let f = 9
     for (const i of [0, 1]) {
       const s = i ? 1 : -1, H = hips[i], K = knees[i], A = ankles[i]
@@ -217,16 +242,20 @@ function person(q: Pose): Piece[] {
 
   const layers: Layer[] = [
     { field: shirt, low: sLow, high: sHigh, step: 0.0062, cloth: q.top.cloth, tint: q.top.tint, uv: round, goals: [2100, 620, 150] },
-    { field: pants, low: lLow, high: lHigh, step: 0.0068, cloth: q.legs.cloth, tint: q.legs.tint, goals: [1900, 540, 170],
-      uv: (x, y, z) => { const i = x < 0 ? 0 : 1; return z < knees[i][2] - 0.03 && y > knees[i][1] - 0.12 ? [abs(atan2(x - knees[i][0], y - hy)) * 0.08, z - hz] : [abs(atan2(x - ankles[i][0], z - ankles[i][2])) * 0.08, knees[i][2] - hz + knees[i][1] - y] } },
+    { field: tucked, low: lLow, high: lHigh, step: 0.0068, cloth: q.legs.cloth, tint: q.legs.tint, goals: [1900, 540, 170],
+      uv: (x, y, z) => { const i = x < 0 ? 0 : 1; if (cut === 'skirt') return [abs(atan2(x, z - hz)) * 0.16, hy - y]; if (q.stand) return [abs(atan2(x - ankles[i][0], z - ankles[i][2])) * 0.08, hy - y]; return z < knees[i][2] - 0.03 && y > knees[i][1] - 0.12 ? [abs(atan2(x - knees[i][0], y - hy)) * 0.08, z - hz] : [abs(atan2(x - ankles[i][0], z - ankles[i][2])) * 0.08, knees[i][2] - hz + knees[i][1] - y] } },
     { field: (x, y, z) => { const [h, d] = upright(y, z); return melt(limb(x, y, z, neck, add(head, [0, -0.06, -0.026]), 0.062 * w + thick, 0.057 * w + thick), egg(x, h, d, [0, 0.36 + thick, 0.02], [0.1 + 3 * thick, 0.09, 0.07]), 0.03 + 2 * thick) }, low: add(neck, [-0.1, -0.1, -0.09]), high: add(head, [0.1, -0.05, 0.08]), step: 0.006, cloth: 'skin', tint: tone, goals: [420, 160, 0] },
   ]
   if (cut === 'shorts') layers.push({ field: leg, low: lLow, high: lHigh, step: 0.006, cloth: 'skin', tint: tone, goals: [900, 240, 70] })
   if (sandals) layers.push(
-    { field: (x, y, z) => min(barefoot(x, y, z), cut === 'loose' || cut === 'straight' ? limb(abs(x), y, z, [q.ankle[0], q.ankle[1] + 0.09, q.ankle[2]], [q.ankle[0], q.ankle[1], q.ankle[2]], 0.034, 0.03) : 9), low: feet[0], high: feet[1], step: 0.0045, cloth: 'skin', tint: tone, goals: [800, 240, 40] },
+    { field: (x, y, z) => min(barefoot(x, y, z), cut !== 'shorts' ? limb(abs(x), y, z, [q.ankle[0], q.ankle[1] + (cut === 'skirt' ? 0.2 : 0.09), q.ankle[2]], [q.ankle[0], q.ankle[1], q.ankle[2]], 0.034, 0.03) : 9), low: feet[0], high: feet[1], step: 0.0045, cloth: 'skin', tint: tone, goals: [800, 240, 40] },
     { field: strap, low: feet[0], high: feet[1], step: 0.0042, cloth: 'leather', tint: q.shoe, goals: [420, 120, 0] })
   else layers.push({ field: sneaker, low: feet[0], high: feet[1], step: 0.0045, cloth: 'leather', tint: q.shoe, goals: [700, 220, 60] })
   layers.push({ field: sole, low: feet[0], high: feet[1], step: 0.0045, cloth: sandals ? 'leather' : 'plain', tint: sandals ? 0x2a211c : 0xcfc9bb, goals: [300, 90, 0] })
+  // One shoulder and half the chest show beside a robe.
+  if (monk) layers.push({ field: (x, y, z) => torso(x, y, z, 0), low: sLow, high: sHigh, step: 0.0062, cloth: 'skin', tint: tone, goals: [700, 300, 90] })
+  const held = (hand?: 0 | 1): Layer[] => (q.holds ?? []).filter((o) => o.hand === hand).map(({ field, at, reach, cloth, tint }) => ({ field, low: add(at, [-reach, -reach, -reach]), high: add(at, [reach, reach, reach]), step: reach / 40, cloth, tint, goals: [2000, 400, 90] }))
+  layers.push(...held())
   if (q.scarf) {
     // A krama, wound once with both ends hanging in front.
     const ends = [place(0.055, 0.42, 0.075), place(0.075, 0.33, 0.122), place(0.07, 0.2, 0.128)], other = [place(-0.03, 0.42, 0.085), place(-0.045, 0.35, 0.122), place(-0.05, 0.26, 0.125)]
@@ -247,12 +276,12 @@ function person(q: Pose): Piece[] {
     const i = a.s < 0 ? 0 : 1, r = w ** 0.7, down = unit(sub(a.E, a.S)), cuff = mid(a.S, a.E, q.top.sleeve)
     const bone = (x: number, y: number, z: number) => melt(limb(x, y, z, a.S, a.E, 0.044 * r, 0.036 * r), egg(x, y, z, mid(a.S, a.E, 0.5), [0.036 * r, 0.07, 0.038 * r]), 0.03)
     pieces.push({ name: 'upper' + i, pivot: a.S, layers: [
-      { field: (x, y, z) => {
+      ...(monk && !i ? [] : [{ field: ((x, y, z) => {
         const along = dot(sub([x, y, z], cuff), down)
         let f = limb(x, y, z, a.S, cuff, 0.061 * r, 0.065 * r) - 0.007 * pleat(x * 15, (y + z) * 15, z * 11) + 0.003
         f = max(f, along)
         return carve(f, max(limb(x, y, z, a.S, a.E, 0.051 * r, 0.053 * r), -along - 0.035), 0.004)
-      }, ...((b) => ({ low: b[0], high: b[1] }))(box([a.S, cuff], 0.075)), step: 0.0052, cloth: q.top.cloth, tint: q.top.tint, uv: (x, y, z) => { const [u, v] = limbUv(a.S, a.E, 0.06)(x, y, z); return [u + 0.3, 0.39 - v] }, goals: [620, 220, 40] },
+      }) as Field, ...((b) => ({ low: b[0], high: b[1] }))(box([a.S, cuff], 0.075)), step: 0.0052, cloth: q.top.cloth, tint: q.top.tint, uv: (x, y, z) => { const [u, v] = limbUv(a.S, a.E, 0.06)(x, y, z); return [u + 0.3, 0.39 - v] as [number, number] }, goals: [620, 220, 40] as [number, number, number] }]),
       { field: bone, ...((b) => ({ low: b[0], high: b[1] }))(box([a.S, a.E], 0.055)), step: 0.0055, cloth: 'skin', tint: tone, goals: [420, 160, 30] },
       // A sleeve rolled up twice, its lining showing.
       ...(q.rolled ? [{ field: ((x, y, z) => {
@@ -264,6 +293,7 @@ function person(q: Pose): Piece[] {
     const flesh = mid(a.E, a.W, 0.26), closed = hand(a.W, a.D, a.N, a.inner, a.curl, a.spread, q.woman ? 0.92 : 1)
     pieces.push({ name: 'fore' + i, pivot: a.E, wrist: a.W, layers: [
       { field: (x, y, z) => melt(melt(limb(x, y, z, a.E, a.W, 0.036 * r, 0.0245 * r), ball(x, y, z, flesh, 0.0405 * r), 0.05), closed(x, y, z), 0.02), ...((b) => ({ low: b[0], high: b[1] }))(box([a.E, a.W, add(a.W, a.D, 0.12), add(a.W, a.inner, 0.05)], 0.065)), step: 0.0034, cloth: 'skin', tint: tone, goals: [1500, 420, 60] },
+      ...held(i as 0 | 1),
       ...(q.woman && a.s < 0 || q.scarf && a.s > 0 ? [{ field: ((x, y, z) => { const c = mid(a.W, a.E, 0.07), d = unit(sub(a.W, a.E)), p = sub([x, y, z], c), t = dot(p, d), n = add(p, d, -t); return hypot(hypot(...n) - 0.0275 * r, t) - 0.0046 }) as Field, ...((b) => ({ low: b[0], high: b[1] }))(box([a.W], 0.06)), step: 0.003, cloth: 'krama' as const, tint: 0xffffff, goals: [260, 60, 0] as [number, number, number] }] : []),
     ] })
   }
@@ -333,6 +363,61 @@ function hatOf(q: Pose, at: P): Raw[] {
   return out
 }
 
+/** Spectators, a monk and the people behind the stalls. */
+function bystanders() {
+  const man = { woman: false, hip: [0, 0.92, 0] as P, seat: -9, lean: 0, curve: 0.06, build: 1, knee: [0.092, 0.49, 0.022] as P, ankle: [0.105, 0.085, -0.015] as P, toe: 0, hat: null, tone: 7, stand: true }
+  const lady = { ...man, woman: true, hip: [0, 0.87, 0] as P, build: 0.96, knee: [0.08, 0.46, 0.022] as P, ankle: [0.085, 0.085, -0.015] as P, tone: 3 }
+  type Arm = { at: P; D: P; N: P; curl: [number, number, number]; spread: number }
+  const low = (k: number, y: number): Arm => ({ at: [k * 0.225, y, 0.05], D: unit([-k * 0.05, -1, 0.2]), N: unit([k, 0.05, 0.25]), curl: [0.3, 0.45, 0.35], spread: 0.03 })
+  const back = (k: number): P => [k * 0.45, -0.1, -1]
+  return [
+    // Watching, with one hand on her bag strap
+    person({
+      name: 'stand0', ...lady, elbow: (k) => (k < 0 ? [-0.8, -0.6, -0.2] : back(k)),
+      wrists: (k) => k < 0 ? { at: [-0.1, 1.1, 0.17], D: unit([0.6, 0.65, 0.2]), N: unit([-0.3, 0.1, 1]), curl: [0.7, 1, 0.7], spread: 0 } : low(1, 0.83),
+      top: { cloth: 'blouse', tint: 0xe6ded0, collar: false, sleeve: 0.6 }, legs: { cloth: 'print', tint: 0x3a2f55, cut: 'skirt' }, shoe: 0x5a3b28,
+    }),
+    // Filming the race
+    person({
+      name: 'stand1', ...man, elbow: (k) => (k < 0 ? [-0.7, -1, 0.1] : back(k)),
+      wrists: (k) => k < 0 ? { at: [-0.13, 1.4, 0.33], D: unit([0.25, 1, 0.1]), N: unit([-0.1, -0.1, 1]), curl: [0.35, 0.5, 0.4], spread: 0.02 } : low(1, 0.87),
+      holds: [{ hand: 0, at: [-0.075, 1.49, 0.3], reach: 0.1, cloth: 'leather', tint: 0x17191d, field: (x, y, z) => slab(x, y, z, [-0.075, 1.49, 0.3], [0.076, 0.037, 0.0055], 0.005) }],
+      top: { cloth: 'shirt', tint: 0xe8e4da, collar: true, sleeve: 0.68 }, legs: { cloth: 'twill', tint: 0x3a3f4a, cut: 'straight' }, hat: 'trilby', shoe: 0x4a3626,
+    }),
+    // A monk with his alms bowl
+    person({
+      name: 'stand2', ...man, sandals: true, elbow: (k) => [k * 0.7, -0.8, -0.35],
+      wrists: (k) => ({ at: [k * 0.115, 1.0, 0.185], D: unit([-k * 0.55, 0.12, 0.8]), N: unit([k * 0.45, -0.85, -0.1]), curl: [0.25, 0.3, 0.25], spread: 0.03 }),
+      holds: [{ at: [0, 1.085, 0.25], reach: 0.125, cloth: 'leather', tint: 0x33231a, field: (x, y, z) => { const r = hypot(x, z - 0.25); return min(carve(max(egg(x, y, z, [0, 1.075, 0.25], [0.112, 0.095, 0.112]), y - 1.135), egg(x, y, z, [0, 1.095, 0.25], [0.094, 0.082, 0.094]), 0.004), hypot(r - 0.088, y - 1.135) - 0.0065) } }],
+      top: { cloth: 'robe', tint: 0xffffff, collar: false, sleeve: 0.9 }, legs: { cloth: 'robe', tint: 0xf2f2f2, cut: 'skirt' }, shoe: 0x5b3a22,
+    }),
+    // Waving
+    person({
+      name: 'stand3', ...lady, elbow: (k) => (k > 0 ? [1, 0.1, -0.1] : back(k)),
+      wrists: (k) => k > 0 ? { at: [0.33, 1.62, 0.08], D: unit([0.12, 1, 0.1]), N: unit([0.1, 0.05, -1]), curl: [0.08, 0.1, 0.08], spread: 0.14 } : low(-1, 0.83),
+      top: { cloth: 'blouse', tint: 0xe6ded0, collar: false, sleeve: 0.55 }, legs: { cloth: 'print', tint: 0x2b4a63, cut: 'loose' }, hat: 'sun', shoe: 0x6b4a30,
+    }),
+    // Clapping
+    person({
+      name: 'stand4', ...man, build: 1.06, sandals: true, elbow: (k) => [k, -0.7, -0.2],
+      wrists: (k) => ({ at: [k * 0.052, 1.17, 0.285], D: unit([-k * 0.1, 0.7, 0.6]), N: unit([k, 0.1, 0.1]), curl: [0.08, 0.12, 0.1], spread: 0.03 }),
+      top: { cloth: 'shirt', tint: 0xe8e4da, collar: true, sleeve: 0.66 }, legs: { cloth: 'twill', tint: 0x7a6a50, cut: 'shorts' }, shoe: 0x33302c,
+    }),
+    // Behind a stall: leaning on the table, and holding out a mango
+    person({
+      name: 'seller0', ...man, lean: 0.12, scarf: true, elbow: (k) => [k, -0.2, -0.7],
+      wrists: (k) => ({ at: [k * 0.235, 0.915, 0.27], D: unit([-k * 0.2, -0.12, 1]), N: unit([0, 1, 0.1]), curl: [0.12, 0.15, 0.1], spread: 0.08 }),
+      top: { cloth: 'shirt', tint: 0xe8e4da, collar: true, sleeve: 0.68 }, legs: { cloth: 'twill', tint: 0x2f333b, cut: 'straight' }, shoe: 0x4a3626,
+    }),
+    person({
+      name: 'seller1', ...lady, elbow: (k) => [k * 0.6, -1, -0.3],
+      wrists: (k) => k < 0 ? { at: [-0.13, 1.1, 0.36], D: unit([0.05, 0.12, 1]), N: unit([0, -1, 0.1]), curl: [0.5, 0.6, 0.4], spread: 0.04 } : { at: [0.2, 0.9, 0.24], D: unit([-0.2, -0.12, 1]), N: unit([0, 1, 0.1]), curl: [0.12, 0.15, 0.1], spread: 0.08 },
+      holds: [{ hand: 0, at: [-0.13, 1.165, 0.445], reach: 0.075, cloth: 'plain', tint: 0xe8951c, field: (x, y, z) => egg(x, y, z, [-0.13, 1.165, 0.445], [0.036, 0.034, 0.052]) }],
+      top: { cloth: 'blouse', tint: 0xe6ded0, collar: false, sleeve: 0.6 }, legs: { cloth: 'print', tint: 0x5a2f3a, cut: 'skirt' }, hat: 'sun', shoe: 0x5a3b28,
+    }),
+  ]
+}
+
 export async function riders() {
   await M.ready
   // The handlebar grip, from vehicle.ts, seen from the driver's saddle.
@@ -378,8 +463,18 @@ export async function riders() {
       hat: null, tone: 7, shoe: 0xffffff, rolled: true, bare: true,
     }),
   ]
+  return save('riders', ['driver', 'rider0', 'rider1', 'ace0', 'ace1'], list)
+}
+/** The same for everyone beside the road. They are never seen from close by, so
+ *  they start at the second level. */
+export async function crowd() {
+  await M.ready
+  return save('crowd', ['stand0', 'stand1', 'stand2', 'stand3', 'stand4', 'seller0', 'seller1'], bystanders())
+}
+async function save(job: 'riders' | 'crowd', names: string[], list: Piece[][]) {
   const out: object[] = [], sizes: string[] = []
-  for (const [i, name] of ['driver', 'rider0', 'rider1', 'ace0', 'ace1'].entries()) for (const p of list[i]) {
+  for (const [i, name] of names.entries()) for (const p of list[i]) {
+    if (job === 'crowd') for (const r of p.ready!) r.goals = [0, Math.round(r.goals[0] * 0.45), max(r.goals[2], 36)]
     const total = [0, 0, 0]
     for (let level = 0; level < 3; level++) {
       const o = { name: `${name}-${p.name}-${level}`, pivot: p.pivot, wrist: p.wrist, position: [] as number[], normal: [] as number[], color: [] as number[], uv: [] as number[], kind: [] as number[], index: [] as number[], loose: true }
@@ -404,6 +499,6 @@ export async function riders() {
     }
     sizes.push(`${name}-${p.name} ${total.join('/')}`)
   }
-  await fetch('/save/riders.json', { method: 'POST', body: JSON.stringify(out) })
+  await fetch(`/save/${job}.json`, { method: 'POST', body: JSON.stringify(out) })
   return sizes.join(', ')
 }

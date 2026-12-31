@@ -91,49 +91,45 @@ export async function loadShapes(renderer: T.WebGLRenderer, name: 'giants' | 'ro
     return [n.name, g]
   })) as Record<string, T.BufferGeometry>
 }
-/** Stalls, spectators and riders: one sheet, many small meshes. */
-export async function loadCrowd(renderer: T.WebGLRenderer) {
-  const { scene } = await gltf(renderer).loadAsync(file('crowd.glb'))
-  const nodes = scene.children as T.Mesh[], sheet = map(nodes[0])
-  sheet.anisotropy = 4
-  return {
-    material: new T.MeshLambertMaterial({ map: sheet, vertexColors: true }),
-    parts: Object.fromEntries(nodes.map((n) => [n.name, geometry(n)])) as Record<string, T.BufferGeometry>,
-    pivots: scene.userData.pivots as Record<string, [number, number, number]>,
-  }
+/** Whose head each body gets: three with hats or helmets of their own, a bare man's,
+ *  a bare woman's and a monk's. */
+const heads = {
+  driver: 'driver', rider0: 'rider0', rider1: 'rider1', gent: 'gent', lady: 'lady', monk: 'monk',
+  stand0: 'lady', stand1: 'rider0', stand2: 'monk', stand3: 'rider1', stand4: 'gent', seller0: 'gent', seller1: 'rider1',
 }
 /** The driver and passengers, in movable pieces at three levels of detail. */
 export async function loadRiders(renderer: T.WebGLRenderer) {
-  const [{ scene }, { scene: small }, { scene: own }, { scene: others }] = await Promise.all(['riders.glb', 'samma.glb', 'heads.glb', 'party.glb'].map((name) => gltf(renderer).loadAsync(file(name))))
+  const [{ scene }, { scene: small }, { scene: own }, { scene: others }, { scene: crowd }] = await Promise.all(['riders.glb', 'samma.glb', 'heads.glb', 'party.glb', 'crowd.glb'].map((name) => gltf(renderer).loadAsync(file(name))))
   const nodes = scene.children as T.Mesh[], guests = others.children as T.Mesh[], young = small.children as T.Mesh[], grown = own.children as T.Mesh[]
-  const [party, baby, heads] = await Promise.all([guests, young, grown].map(([first]) => likeness(first)))
+  const [party, baby, own_] = await Promise.all([guests, young, grown].map(([first]) => likeness(first)))
   type V = [number, number, number]
-  const parts = Object.fromEntries([...nodes, ...young, ...grown, ...guests].map((n) => {
+  const parts = Object.fromEntries([...nodes, ...young, ...grown, ...guests, ...(crowd.children as T.Mesh[])].map((n) => {
     const g = geometry(n), c = g.attributes.color
     if (c) for (let i = 0; i < c.array.length; i++) c.array[i] *= 2 // stored at half strength
     return [n.name, g]
   })) as Record<string, T.BufferGeometry>
-  // The rivals and passengers get their heads, under their hats, and skin to match.
-  for (const [who, skin] of Object.entries(others.userData.skin as Record<string, V>)) {
+  // Everyone but the drivers to choose from gets a head, under their hat, and skin to match.
+  for (const [who, shape] of Object.entries(heads)) {
+    const skin: V = others.userData.skin[shape]
     for (const [name, g] of Object.entries(parts)) if (name.startsWith(who + '-') && !name.includes('-face-')) {
       const { color, _kind: kind } = g.attributes
       for (let i = 0; i < kind.count; i++) if (kind.getX(i) < 0.5) color.setXYZ(i, ...skin)
     }
     for (const level of [0, 1, 2]) {
-      const hat = parts[`${who}-head-${level}`], face = parts[`${who}-face-${level}`]
-      parts[`${who}-head-${level}`] = hat ? mergeGeometries([hat, face]) : face
+      const hat = parts[`${who}-head-${level}`], face = parts[`${shape}-face-${level}`]
+      if (face) parts[`${who}-head-${level}`] = hat ? mergeGeometries([hat, face]) : face
     }
   }
   return {
-    party, // the faces of the rivals and of everyone's passengers
+    party, // the faces of everyone else
     baby, // the picture that goes round Samma's head
-    heads, // and those for the other drivers, one above the other
+    heads: own_, // and those for the other drivers, one above the other
     /** Loose hairs by driver, and the colour of their skin. */
     hair: { ...own.userData.hair, ...small.userData.hair, ...others.userData.hair } as Record<string, string>,
     skin: own.userData.skin as Record<string, V>,
     parts,
-    pivots: { ...scene.userData.pivots, ...small.userData.pivots } as Record<string, V>,
-    wrists: { ...scene.userData.wrists, ...small.userData.wrists } as Record<string, [V, V]>,
+    pivots: { ...scene.userData.pivots, ...crowd.userData.pivots, ...small.userData.pivots } as Record<string, V>,
+    wrists: { ...scene.userData.wrists, ...crowd.userData.wrists, ...small.userData.wrists } as Record<string, [V, V]>,
   }
 }
 export async function loadTrees(renderer: T.WebGLRenderer) {

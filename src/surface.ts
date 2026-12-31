@@ -128,6 +128,16 @@ const shared = /* glsl */ `
   }
 `
 
+/** For things that stand apart from any vehicle: this open everywhere. */
+export function outdoors(open = 1) {
+  const room = space(), t = new T.Data3DTexture(new Uint8Array([255 * open]), 1, 1, 1)
+  t.format = T.RedFormat
+  t.unpackAlignment = 1
+  t.needsUpdate = true
+  room.map.value = t
+  return room
+}
+
 /** Hand a shader the volume that says how open each point is. */
 export function openness(s: { uniforms: Record<string, unknown> }, room = volume) {
   s.uniforms.shadeMap = room.map

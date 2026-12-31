@@ -1,13 +1,12 @@
 import * as T from 'three'
 import { lightScene } from '@bayon/src/landscape'
-import { crowd } from './crowd'
 import { bakeTemple } from './temple'
 import { cityGate, openSky } from './citygate'
 import { giants } from './giants'
 import { casters, roots } from './roots'
 import { near, taProhm } from './taprohm'
 import { at, course, locate } from '../../src/track'
-import { riders } from './riders'
+import { crowd, riders } from './riders'
 import { city } from '../../src/courses'
 import { chosen, trees } from './trees'
 import { loadTrees } from '../../src/library'
@@ -46,7 +45,7 @@ let plants: { original: T.Object3D; game: ReturnType<typeof jungle>; top: number
 let shown: T.Group | undefined, study: T.Scene | undefined
 const api = {
   trees: () => trees(renderer),
-  crowd: () => crowd(renderer),
+  crowd: () => crowd(),
   temple: (o?: any) => bakeTemple(renderer, o),
   gates: () => bakeTemple(renderer, { atlases: 1, size: 4096, fine: 1 }, {
     name: 'gates', build: cityGates, origin: 0, floor: 0, middle: [city.east / 2, city.gate / 2],

@@ -15,24 +15,25 @@ const paint = (g: T.BufferGeometry, f: (x: number, y: number, z: number) => T.Co
   g.deleteAttribute('uv')
   return g.index ? g.toNonIndexed() : g
 }
-/** Drawn about half as big again as life, so they read at speed. */
-function shapes(): Record<Kind, T.BufferGeometry> {
+/** Drawn about half as big again as life, so they read at speed. `few` is for piles. */
+export function shapes(few = false): Record<Kind, T.BufferGeometry> {
   const mix = (a: number, b: number, t: number) => new T.Color(a).lerp(new T.Color(b), T.MathUtils.clamp(t, 0, 1))
-  const mango = new T.SphereGeometry(0.1, 18, 12)
+  const mango = new T.SphereGeometry(0.1, few ? 9 : 18, few ? 6 : 12)
   const p = mango.attributes.position
   // Longer than wide, with the beak off to one side.
   for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * 0.86 + 1.9 * p.getY(i) ** 2, p.getY(i) * 1.42, p.getZ(i) * 0.78)
   mango.computeVertexNormals()
-  const pitaya = new T.SphereGeometry(0.1, 16, 12).scale(1, 1.25, 1), scales: T.BufferGeometry[] = []
-  for (let k = 0; k < 24; k++) {
+  const pitaya = new T.SphereGeometry(0.1, few ? 8 : 16, few ? 6 : 12).scale(1, 1.25, 1), scales: T.BufferGeometry[] = []
+  const many = few ? 11 : 24
+  for (let k = 0; k < many; k++) {
     // Leafy scales wind round the fruit from end to end.
-    const v = (k + 0.5) / 24, y = 1 - 2 * v, r = Math.sqrt(1 - y * y), a = k * 2.4
+    const v = (k + 0.5) / many, y = 1 - 2 * v, r = Math.sqrt(1 - y * y), a = k * 2.4
     const out = new T.Vector3(cos(a) * r, y, sin(a) * r), leaf = new T.ConeGeometry(0.024, 0.085, 4).scale(1, 1, 0.35).translate(0, 0.036, 0)
     leaf.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), out.clone().add(new T.Vector3(0, 0.9, 0)).normalize()))
     scales.push(paint(leaf.translate(out.x * 0.097, out.y * 0.121, out.z * 0.097), (x, y_, z) => mix(0xc9235f, 0x86a83a, (Math.hypot(x, y_ * 0.8, z) - 0.108) / 0.04)))
   }
   // A young green coconut, topped the way sellers cut them.
-  const nut = new T.SphereGeometry(0.102, 18, 12), q = nut.attributes.position
+  const nut = new T.SphereGeometry(0.102, few ? 10 : 18, few ? 7 : 12), q = nut.attributes.position
   for (let i = 0; i < q.count; i++) q.setY(i, min(q.getY(i) * 1.08, 0.08))
   nut.computeVertexNormals()
   return {

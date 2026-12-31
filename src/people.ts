@@ -1,6 +1,7 @@
 // The driver and the passengers: what they are made of and how they move.
 // Their shapes come from tools/bake/riders.ts.
 import * as T from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { swing, windup } from './fruit'
 import type { Rider } from './drivers'
 import type { loadRiders } from './library'
@@ -8,10 +9,12 @@ import { acos, clamp, cos, sin } from './math'
 import { noise, openness, placed, type Room } from './surface'
 
 /** What the riders wear, by number, as stored in their `kind` attribute. */
-export const cloths = { skin: 0, shirt: 1, polo: 2, blouse: 3, twill: 4, print: 5, krama: 6, straw: 7, hair: 8, leather: 9, plain: 10, plaid: 11, stripe: 12, jersey: 13, webbing: 14 } as const
+export const cloths = { skin: 0, shirt: 1, polo: 2, blouse: 3, twill: 4, print: 5, krama: 6, straw: 7, hair: 8, leather: 9, plain: 10, plaid: 11, stripe: 12, jersey: 13, webbing: 14, robe: 15 } as const
 
 /** Sculpted people, by the name of their pieces in riders.glb. */
-export type Who = 'driver' | 'rider0' | 'rider1' | 'ace0' | 'ace1' | 'samma'
+export type Who = 'driver' | 'rider0' | 'rider1' | 'ace0' | 'ace1' | 'samma' | Bystander
+/** Those beside the road, in crowd.glb. */
+export type Bystander = `stand${0 | 1 | 2 | 3 | 4}` | `seller${0 | 1}`
 export type People = Awaited<ReturnType<typeof loadRiders>>
 type V = [number, number, number]
 
@@ -30,16 +33,22 @@ export function clothed(faces: T.Texture, shine: T.Texture, room?: Room) {
         attribute vec3 rest; attribute vec4 _kind;
         #ifdef USE_INSTANCING
           attribute float who;
+          // Faces are above each other on the sheet, five men and four women, with the
+          // ears in the space left and two monks below. A step is a new person.
+          vec2 another(vec2 at, float step) {
+            float row = floor(at.y * 6.);
+            if (row > 4.5) return vec2(fract(at.x + .5 * mod(step, 2.)), at.y);
+            if (at.x > .5 && row > 3.5) return at;
+            return vec2(at.x, at.y + (mod(row + step, at.x < .5 ? 5. : 4.) - row) / 6.);
+          }
         #endif
         varying vec3 vRest, vOut; varying vec2 vCloth; varying float vKind, vPicture, vSky;`)
       .replace('#include <color_vertex>', `vKind = _kind.x; vPicture = _kind.y / 255.; vSky = _kind.z / 255.; vRest = rest; vOut = normal; vCloth = uv; vColor = color;
         #ifdef USE_INSTANCING
-          // Faces are above each other on the sheet, five men and four women; the ears
-          // are in the corner. A step down is a new person.
-          if (_kind.y > 0. && (uv.x < .5 || uv.y < .8)) { float row = floor(uv.y * 5.); vCloth.y += (mod(row + who, uv.x < .5 ? 5. : 4.) - row) / 5.; }
+          if (_kind.y > 0.) vCloth = another(uv, who);
           // Each rival's party has its own shirts and its own depth of tan.
           #ifdef USE_INSTANCING_COLOR
-            if (_kind.x > .5 && _kind.x < 3.5) vColor *= instanceColor;
+            if ((_kind.x > .5 && _kind.x < 3.5) || _kind.x > 14.5) vColor *= instanceColor;
           #endif
           if (_kind.x > 4.5 && _kind.x < 5.5) vColor = mix(vColor, vColor.gbr, fract(who * .37) );
         #endif`)
@@ -131,6 +140,11 @@ export function clothed(faces: T.Texture, shine: T.Texture, room?: Room) {
             cHeight = .0011 * lock_ * near; cRough = .62 + .2 * lock_;
           } else if (k < 9.5) {
             c *= .75 + .45 * noise3(p * 40.); cRough = .58; cHeight = .0006 * noise3(p * 160.);
+          } else if (k > 14.5) {
+            // A monk's robe: one length of thin cotton, soft with washing
+            float drape = ridge(p * vec3(19., 5., 19.) + 2.2 * soft);
+            c *= .74 + .2 * soft + .3 * drape + .04 * sin(p.x * 5200. + p.z * 2100.) * sin(p.y * 5200.) * thread;
+            cHeight = drape * .005 + noise3(p * 60.) * .0007 * near; cRough = .9; cSheen = .6;
           } else if (k > 13.5) {
             // Webbing: a tight herringbone, a little shiny
             float bone = sin((q.y + abs(fract(q.x * 90.) - .5) * .02) * 2600.);
@@ -194,17 +208,17 @@ export function throwing(since: number, out: T.Vector3): number {
 
 /** One person: a still body, a head that turns and arms that bend. Used live
  *  by the player's remork and frozen by the rivals'. */
-export function person(people: People, name: Who, at: V, back: number, wear: T.Material, level: 0 | 1 = 0) {
+export function person(people: People, name: Who, at: V, back: number, wear: T.Material, level: 0 | 1 | 2 = 0, face?: string) {
   const root = new T.Group()
   root.position.set(...at)
   const pivot = (id: string) => new T.Vector3(...people.pivots[`${name}-${id}-0`])
   const piece = (id: string) => {
     // The drivers to choose from get a head from `crowned`.
-    const p = pivot(id), g = people.parts[`${name}-${id}-${level}`]?.clone()
+    const p = pivot(id), from = id === 'head' && face ? face : name, g = people.parts[`${from}-${id}-${level}`]?.clone()
     if (!g) { const none = new T.Mesh(new T.BufferGeometry(), wear); none.position.copy(p); root.add(none); return none }
     const mesh = new T.Mesh(placed(g, at[0] + p.x, at[1] + p.y, at[2] + p.z + back), wear)
     mesh.position.copy(p)
-    thrifty(mesh, people.parts[`${name}-${id}-2`])
+    thrifty(mesh, people.parts[`${from}-${id}-2`])
     mesh.receiveShadow = true
     root.add(mesh)
     return mesh
@@ -239,6 +253,26 @@ export function person(people: People, name: Who, at: V, back: number, wear: T.M
     }
   })
   return { root, body, head: head as T.Mesh, arms, y: at[1] }
+}
+
+/** One piece of a person as it sits in the world, and its coarse copy. */
+export function still(o: T.Mesh) {
+  const g = o.geometry.clone(), all = g.index!, { count } = g.drawRange
+  const cut = (from: number, to: number) => { const c = g.clone(); c.setIndex(new T.BufferAttribute((all.array as Uint32Array).slice(from, to), 1)); return c.applyMatrix4(o.matrixWorld) }
+  return { near: cut(0, Math.min(count, all.count)), far: all.count > count ? cut(count, all.count) : undefined }
+}
+/** Someone standing at the origin, as a single shape at each of two distances. */
+export function standing(people: People, name: Bystander, wear: T.Material) {
+  const up = 0.47 // where a remork's floor is, so that dust gathers at the feet
+  // The coarse copy that `person` adds for shadows has no colours, so the far shape is made in full.
+  const [near, far] = ([1, 2] as const).map((level) => {
+    const p = person(people, name, [0, up, 0], 0, wear, level)
+    p.root.updateMatrixWorld(true)
+    return mergeGeometries((p.root.children as T.Mesh[]).map((o) => still(o).near)).translate(0, -up, 0)
+  })
+  const mesh = new T.Mesh(near)
+  thrifty(mesh, far)
+  return { near: mesh.geometry, far }
 }
 
 /** Loose hair, from the lines that tools/bake/kit.ts writes: six points to a
